@@ -1,0 +1,21 @@
+\chapter{Soluzioni -- Simulazione della prova di laboratorio}
+
+\textbf{Problema P01} -- Il distruttore virtuale di \texttt{Veicolo} è ciò che rende corretto
+\texttt{delete v[i]} nel distruttore del garage. Nella crescita dell'array si libera solo
+l'array dei puntatori (\texttt{delete[] v}), non i veicoli: sono gli stessi, spostati nel nuovo array.
+\codice{codice/lab/p01.cpp}
+
+\textbf{Problema P02} -- L'assegnamento alloca il nuovo array \emph{prima} di liberare il vecchio:
+se \texttt{new} fallisce l'oggetto resta com'era. Il test \texttt{COPIA} controlla che
+\texttt{C} e \texttt{D} non cambino quando si aggiunge 999 ad \texttt{A}.
+\codice{codice/lab/p02.cpp}
+
+\textbf{Problema P03} -- \texttt{rimuoviTutti} usa un puntatore al puntatore
+(\texttt{Nodo** pp}): togliere la testa o un nodo in mezzo è la stessa operazione,
+e intanto si ricalcola la coda.
+\codice{codice/lab/p03.cpp}
+
+\textbf{Problema P04} -- Inserimento e cancellazione ricevono \texttt{Nodo*\&}: assegnando al
+parametro si aggiorna direttamente il puntatore del padre (o la radice). \texttt{quantiTra}
+non scende a sinistra se il nodo è già più piccolo di $a$, né a destra se è più grande di $b$.
+\codice{codice/lab/p04.cpp}

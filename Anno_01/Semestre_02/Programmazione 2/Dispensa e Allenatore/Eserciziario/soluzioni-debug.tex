@@ -1,0 +1,44 @@
+\chapter{Soluzioni -- Debug in 60 secondi}
+
+\textbf{Bug 1} \riga{9,10} -- Dopo \texttt{delete p} il nodo non esiste più, e \texttt{p->succ}
+legge memoria liberata. Prima si salva il successivo: \texttt{Nodo* dopo = p->succ; delete p; p = dopo;}
+
+\textbf{Bug 2} \riga{7} -- Con \texttt{i <= n} si scrive anche \texttt{v[5]}, una cella oltre la fine
+dell'array di 5 elementi. La condizione giusta è \texttt{i < n}.
+
+\textbf{Bug 3} \riga{11} -- Un array allocato con \texttt{new[]} si libera con \texttt{delete[] voti}.
+\texttt{delete} senza parentesi è comportamento indefinito.
+
+\textbf{Bug 4} \riga{9} -- Il costruttore di copia copia l'\emph{indirizzo} (\texttt{dati(a.dati)}):
+\texttt{a} e \texttt{b} condividono lo stesso blocco, che alla fine viene liberato due volte.
+Serve la copia profonda: nuovo array e copia degli elementi.
+
+\textbf{Bug 5} \riga{6} -- Il puntatore è passato per valore: \texttt{r = new Nodo\{\ldots\}} cambia
+la copia locale, non \texttt{radice}. La firma giusta è \texttt{void inserisci(Nodo*\& r, int x)}.
+
+\textbf{Bug 6} \riga{5} -- Con \texttt{n == 0} il caso base non si raggiunge mai: da 0 si scende
+a $-1$, $-2$, \ldots\ senza fermarsi. Caso base corretto: \texttt{if (n <= 1) return 1;}
+
+\textbf{Bug 7} \riga{6} -- Il distruttore di \texttt{Base} non è \texttt{virtual}: \texttt{delete p}
+chiama solo \texttt{\textasciitilde Base} e il buffer resta allocato. Basta \texttt{virtual \textasciitilde Base()}.
+
+\textbf{Bug 8} \riga{6} -- Si restituisce l'indirizzo di una variabile locale, che sparisce
+quando la funzione termina (dangling pointer). Si restituisce il valore, o si alloca con \texttt{new}.
+
+\textbf{Bug 9} \riga{13} -- A coda vuota \texttt{fondo} è \texttt{nullptr}: \texttt{fondo->succ}
+va in crash. Deve diventare \texttt{else fondo->succ = nuovo;}
+
+\textbf{Bug 10} \riga{9} -- Il vertice va segnato come visitato (\texttt{true}), altrimenti
+la DFS torna avanti e indietro sullo stesso arco all'infinito.
+
+\textbf{Bug 11} \riga{7} -- \texttt{operator<<} deve restituire \texttt{ostream\&}: uno stream non si
+può copiare, quindi restituirlo per valore non compila.
+
+\textbf{Bug 12} \riga{10,12} -- \texttt{p->succ} viene sovrascritto prima di essere salvato:
+\texttt{p = p->succ} riporta all'indietro. Si salva prima: \texttt{Nodo* dopo = p->succ;} \ldots\ \texttt{p = dopo;}
+
+\textbf{Bug 13} \riga{11,12} -- Manca il controllo \texttt{if (this != \&a)}: con \texttt{a = a} il
+\texttt{delete[] s} libera proprio la stringa da cui si vuole copiare.
+
+\textbf{Bug 14} \riga{6} -- Con \texttt{lo < hi} il ciclo si ferma quando resta un solo elemento
+senza controllarlo: l'ultimo (il 10) non viene mai confrontato. Serve \texttt{lo <= hi}.

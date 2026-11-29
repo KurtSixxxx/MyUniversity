@@ -1,0 +1,33 @@
+% =====================================================================
+%  CORPO dell'Eserciziario (comune a light e dark).
+%  I moduli sono i file mNN.tex: quelli che non esistono ancora vengono
+%  saltati, e ogni file fissa da sé il numero del capitolo (Capitolo N = Modulo N).
+% =====================================================================
+\begin{titlepage}
+  \centering
+  \vspace*{3cm}
+  {\Huge\bfseries Programmazione 2\par}
+  \vspace{0.6cm}
+  {\Large Eserciziario: quiz con il codice, orale, esercizi, prove di laboratorio\par}
+  \vspace{1.5cm}
+  \begin{tcolorbox}[colback=blue!4!sfondo,colframe=blue!55!black,width=0.85\textwidth,title=Come usare questo volume]
+    Il seguito della dispensa: per ogni modulo altri quiz (quasi tutti su un frammento
+    di codice vero), altre domande d'orale con la risposta modello e gli esercizi dall'11
+    al 20, ognuno con il codice di partenza. In fondo le prove di laboratorio complete
+    e le sfide «Debug in 60 secondi».\\[0.4em]
+    Ogni voce ha la difficoltà a tre sbarre:
+    \sbarre{1}~base, \sbarre{2}~intermedio, \sbarre{3}~da esame.
+    Le soluzioni sono nel volume a parte: aprilo solo dopo averci provato.
+  \end{tcolorbox}
+  \vfill
+  {\large Giulio Casella\par}
+\end{titlepage}
+
+\tableofcontents
+
+\makeatletter
+\@for\modulo:={01,02,03,04,05,06,07,08,09,10,11,12,13,14}\do{\InputIfFileExists{m\modulo}{}{}}
+\makeatother
+\appendix
+\InputIfFileExists{laboratorio}{}{}
+\InputIfFileExists{debug}{}{}

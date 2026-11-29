@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="bit.css">
 <link rel="stylesheet" href="momenti.css">
 <link rel="stylesheet" href="tour.css">
+<link rel="stylesheet" href="strumenti.css">
 <script>
   // tema e colore prima del primo disegno, per evitare il lampo di colore
   // (tema-iniziale.js è scritto da app.py all'avvio; il parametro evita la cache)
@@ -55,17 +56,24 @@
       <section id="v-orale" class="vista" hidden></section>
       <section id="v-codice" class="vista vista-piena" hidden></section>
       <section id="v-bit" class="vista" hidden></section>
+      <section id="v-dispensa" class="vista vista-piena" hidden></section>
+      <section id="v-laboratorio" class="vista vista-piena" hidden></section>
     </main>
+    <footer class="tmux" id="tmux" aria-label="Barra di stato"></footer>
   </div>
 
   <div id="musica-dock"></div>
   <div id="foglio" class="foglio-sfondo" hidden></div>
   <div id="avvisi" class="avvisi" aria-live="polite"></div>
   <script src="config.js"></script>
+  <script src="ripasso.js"></script>
   <script src="gioco.js"></script>
+  <script src="sincro.js"></script>
   <script src="bit.js"></script>
   <script src="musica.js"></script>
   <script src="intro.js"></script>
+  <script src="formatta.js"></script>
+  <script src="strumenti.js"></script>
   <script src="app.js"></script>
   <script src="momenti.js"></script>
   <script src="tour.js"></script>

@@ -30,7 +30,39 @@
     { nome: 'Deep focus', genere: 'ambient', bpm: 60, swing: .5, battute: 2,
       accordi: [['D3', 'A3', 'E4', 'F4'], ['Bb2', 'F3', 'A3', 'D4'], ['G2', 'D3', 'F3', 'A3', 'Bb3'], ['A2', 'E3', 'G3', 'D4']],
       bassi: ['D2', 'Bb1', 'G1', 'A1'], scala: ['A5', 'C6', 'D6', 'E6', 'F6', 'A6'] },
+    /* --- brani chiptune (genere 'chip'): melodie scritte a mano, 16 passi per battuta, indici nella scala (-1 = pausa) */
+    { nome: '8-Bit Study Town', genere: 'chip', bpm: 112, swing: .5, battute: 1, arp: 2,
+      accordi: [['C4', 'E4', 'G4'], ['A3', 'C4', 'E4'], ['F3', 'A3', 'C4'], ['G3', 'B3', 'D4']], bassi: ['C2', 'A1', 'F1', 'G1'],
+      scala: ['C5', 'D5', 'E5', 'F5', 'G5', 'A5', 'B5', 'C6'],
+      melodie: [[4, -1, 2, -1, 4, 5, 4, -1, 2, -1, 0, -1, 1, 2, -1, -1], [5, -1, 4, -1, 2, 4, 5, -1, 7, -1, 6, 5, 4, -1, -1, -1],
+                [3, -1, 2, -1, 3, 5, 3, -1, 2, -1, 0, -1, 2, 3, -1, -1], [4, -1, 6, -1, 5, -1, 4, 2, 1, -1, -1, -1, 4, -1, -1, -1]],
+      cassa: [0, 8], rullante: [4, 12], basso8: false },
+    { nome: 'Late Night C++ Chill', genere: 'lo-fi', bpm: 70, swing: .6, battute: 1,
+      accordi: [['A2', 'C3', 'E3', 'G3', 'B3'], ['D3', 'F3', 'A3', 'C4'], ['G2', 'B2', 'D3', 'F3', 'A3'], ['C3', 'E3', 'G3', 'B3', 'D4']],
+      bassi: ['A1', 'D2', 'G1', 'C2'], scala: ['A4', 'C5', 'D5', 'E5', 'G5', 'A5'] },
+    { nome: 'Boss Fight: Segmentation Fault', genere: 'chip', bpm: 152, swing: .5, battute: 1, arp: 1, potente: true,
+      accordi: [['E3', 'G3', 'B3'], ['C3', 'E3', 'G3'], ['D3', 'F#3', 'A3'], ['B2', 'D#3', 'F#3']], bassi: ['E2', 'C2', 'D2', 'B1'],
+      scala: ['E5', 'F#5', 'G5', 'A5', 'B5', 'C6', 'D#6', 'E6'],
+      melodie: [[0, -1, 0, 1, 2, -1, 4, -1, 2, 1, 0, -1, 4, -1, 5, -1], [7, -1, 6, -1, 5, 4, 2, -1, 4, -1, 2, 1, 0, -1, -1, -1],
+                [1, -1, 1, 2, 3, -1, 4, -1, 3, 2, 1, -1, 3, -1, 4, -1], [6, -1, 4, -1, 6, -1, 7, -1, 6, 4, 3, 2, 1, -1, 0, -1]],
+      cassa: [0, 4, 8, 12], rullante: [4, 12], basso8: true },
+    { nome: 'Cybernetic Focus', genere: 'synthwave', bpm: 96, swing: .5, battute: 1,
+      accordi: [['F#3', 'A3', 'C#4', 'E4'], ['D3', 'F#3', 'A3', 'C#4'], ['A2', 'C#3', 'E3', 'G#3'], ['E3', 'G#3', 'B3', 'D4']],
+      bassi: ['F#1', 'D2', 'A1', 'E2'], scala: ['F#5', 'A5', 'B5', 'C#6', 'E6'] },
+    { nome: 'Retro Arcade Coffee', genere: 'chip', bpm: 100, swing: .62, battute: 1, arp: 4, morbido: true,
+      accordi: [['F3', 'A3', 'C4', 'E4'], ['D3', 'F3', 'A3', 'C4'], ['G3', 'Bb3', 'D4', 'F4'], ['C3', 'E3', 'G3', 'Bb3']], bassi: ['F1', 'D2', 'G1', 'C2'],
+      scala: ['F5', 'G5', 'A5', 'C6', 'D6', 'E6', 'F6'],
+      melodie: [[2, -1, -1, 3, -1, 2, 0, -1, -1, -1, 1, -1, 2, -1, -1, -1], [4, -1, -1, 3, -1, 2, 3, -1, -1, -1, 2, -1, 0, -1, -1, -1],
+                [1, -1, -1, 2, -1, 3, 4, -1, 5, -1, 4, -1, 3, -1, -1, -1], [2, -1, 1, -1, 0, -1, -1, -1, 2, -1, -1, -1, -1, -1, -1, -1]],
+      cassa: [0, 10], rullante: [4, 12], basso8: false },
   ];
+  /* tema del Guardaroba: valzerino da carillon in 8 bit (originale), fuori dall'elenco del lettore */
+  const TEMA_GUARDAROBA = { nome: 'Guardaroba', genere: 'chip', bpm: 92, swing: .55, battute: 1, arp: 2, morbido: true, carillon: true,
+    accordi: [['C4', 'E4', 'G4'], ['A3', 'C4', 'E4'], ['D4', 'F4', 'A4'], ['G3', 'B3', 'D4']], bassi: ['C2', 'A1', 'D2', 'G1'],
+    scala: ['C6', 'D6', 'E6', 'G6', 'A6', 'C7'],
+    melodie: [[2, -1, -1, 1, 2, -1, 3, -1, 2, -1, -1, -1, 0, -1, -1, -1], [1, -1, -1, 0, 1, -1, 2, -1, 4, -1, -1, -1, 3, -1, -1, -1],
+              [3, -1, -1, 2, 3, -1, 4, -1, 3, -1, 2, -1, 1, -1, -1, -1], [2, -1, 1, -1, 0, -1, 1, -1, 2, -1, -1, -1, -1, -1, -1, -1]],
+    cassa: [0], rullante: [8], basso8: false };
 
   class MotoreColonna {
     constructor(ctx, uscita) {
@@ -89,6 +121,13 @@
       const g = c.createGain(); g.gain.value = .012;
       s.connect(f).connect(g).connect(this.bus); s.start(); this._vinile = s;
     }
+    avviaBrano(b, indice = -1) {   // anche brani fuori dall'elenco (il tema del Guardaroba)
+      this.ferma();
+      this.brano = b; this.indice = indice;
+      this.passo = 0; this.prossimo = this.ctx.currentTime + .08;
+      this.fruscio(b.genere === 'lo-fi');
+      this.timer = setInterval(() => this.programma(), 25);
+    }
     avvia(i) {
       this.ferma();
       this.brano = BRANI[i] || BRANI[0]; this.indice = i;
@@ -127,6 +166,20 @@
         if (s === 4 || s === 12) this.colpo(t, { f: 1500, q: .6, dur: .3, vol: .12, riv: .55 });
         if (s % 4 === 2) this.colpo(t, { f: 9000, q: 1, dur: .05, vol: .03, tipo: 'highpass', riv: 0 });
         if (s === 14 && battuta % 4 === 3) this.voce({ note: [caso(B.scala)], t, dur: sed * 6, tipo: 'square', scordo: 5, vol: .025, att: .05, ril: .8, f0: 2500, riv: .5, eco: .5 });
+      } else if (B.genere === 'chip') {   // chiptune: onda quadra, triangolo per il basso, rumore per la batteria
+        const su = n => n.replace(/\d/, d => +d + 1);
+        if (B.basso8 ? s % 2 === 0 : (s === 0 || s === 6 || s === 8 || s === 14))
+          this.voce({ note: [s % 4 === 2 && B.basso8 ? su(basso) : basso], t, dur: sed * (B.basso8 ? 1.6 : 2.6), tipo: 'triangle', scordo: 0, vol: B.potente ? .2 : .15, att: .004, ril: .06, f0: 3000, riv: 0 });
+        if (B.arp && s % B.arp === 0) {
+          const n = su(acc[(s / B.arp) % acc.length]);
+          this.voce({ note: [n], t, dur: sed * B.arp * .85, tipo: B.carillon ? 'triangle' : 'square', scordo: 0, vol: B.morbido ? .014 : B.potente ? .02 : .016, att: .002, ril: .05, f0: B.morbido ? 2200 : 4200, riv: B.carillon ? .35 : .08 });
+        }
+        const mel = B.melodie[battuta % B.melodie.length][s];
+        if (mel >= 0) this.voce({ note: [B.scala[mel]], t, dur: sed * (B.carillon ? 3 : 1.7), tipo: B.carillon ? 'sine' : 'square', scordo: B.carillon ? 0 : 4,
+          vol: B.carillon ? .06 : B.potente ? .034 : .03, att: .002, ril: B.carillon ? .9 : .08, f0: B.potente ? 5000 : 3200, riv: B.carillon ? .5 : .18, eco: B.morbido ? .35 : .15 });
+        if (B.cassa.includes(s)) this.cassa(t, B.potente ? .5 : .34);
+        if (B.rullante.includes(s)) this.colpo(t, { f: B.potente ? 2400 : 1900, q: .8, dur: B.potente ? .14 : .1, vol: B.potente ? .14 : .08, riv: .1 });
+        if (s % 2 === 0 && !B.carillon) this.colpo(t, { f: 9500, q: 1.2, dur: .03, vol: B.potente ? .04 : .022, tipo: 'highpass', riv: 0 });
       } else {   // ambient
         if (inizioAcc) {
           this.voce({ note: acc, t, dur: durAcc + 1.5, tipo: 'sawtooth', scordo: 10, vol: .02, att: 2.2, ril: 2.6, f0: 900, f1: 600, riv: .8 });
@@ -178,6 +231,9 @@
               accediSpotify: () => void (solo PC), avviso: testo => void } */
     constructor(opz) {
       this.o = opz; this.ctx = null; this.motore = null; this.suona = false;
+      // cancello: mentre l'intro è in scena nessun suono parte (né musica né effetti).
+      // Le richieste di play() arrivate nel frattempo partono solo a cancello aperto.
+      this.bloccato = !!opz.bloccato; this.inAttesa = false;
       this.spotify = null; this.spotifyPausa = true; this.yt = null; this.ytPronto = false;
       this.costruisciDock();
       this.aggiorna();
@@ -204,6 +260,13 @@
       this.tFinestra = setInterval(giro, 2000); giro();
     }
     salva(p) { this.o.salva(p); }
+    blocca() { this.bloccato = true; if (this.suona) { this.pausa(); this.inAttesa = true; } }
+    sblocca(riprendi = true) {
+      if (!this.bloccato) return;
+      this.bloccato = false;
+      const parti = this.inAttesa && riprendi; this.inAttesa = false;
+      if (parti) this.play();
+    }
     segnaAscolto(chiave) {
       const visti = this.imp.brani_ascoltati || [];
       if (!visti.includes(chiave)) this.salva({ brani_ascoltati: [...visti, chiave] });
@@ -233,7 +296,7 @@
     }
     /* suoni brevi del gioco: XP, livello, traguardo (rispettano il muto) */
     effetto(tipo) {
-      if (this.muto || this.imp.effetti === false) return;
+      if (this.bloccato || this.muto || this.imp.effetti === false) return;
       const c = this.audio(); if (!c) return;
       if (c.state !== 'running') c.resume().catch(() => {});
       const t = c.currentTime + .02, g = c.createGain(); g.connect(c.destination);
@@ -254,6 +317,7 @@
     async play() {
       const s = this.sorgente;
       if (s === 'nessuna') return;
+      if (this.bloccato) { this.inAttesa = true; return; }   // partirà alla fine dell'intro
       this.suona = true;
       if (s === 'colonna') {
         const c = this.audio(); if (!c) return;
@@ -288,6 +352,22 @@
       this.aggiorna();
     }
     alterna() { (this.suona ? this.pausa() : this.play()); }
+    /* Guardaroba: si passa al suo tema e, all'uscita, si torna a quello che suonava prima.
+       Niente con il muto (Ctrl+M), durante l'intro o con la musica disattivata («nessuna»). */
+    temaSpeciale() {
+      if (this.speciale || this.muto || this.bloccato || this.sorgente === 'nessuna') return;
+      this.speciale = { suonava: this.suona };
+      if (this.suona) this.pausa();
+      const c = this.audio(); if (!c) { this.speciale = null; return; }
+      c.resume?.().catch?.(() => {});
+      this.motore.avviaBrano(TEMA_GUARDAROBA);
+    }
+    fineTemaSpeciale() {
+      if (!this.speciale) return;
+      const prima = this.speciale; this.speciale = null;
+      this.motore?.ferma();
+      if (prima.suonava) this.play();
+    }
     alternaMuto() {
       this.salva({ musica_muto: !this.muto });
       this.applicaVolume();

@@ -29,7 +29,7 @@ def main():
         if len(s['files']) != 1 or not s['files'][0]['contenuto']:
             saltati += 1
             continue
-        r = M.esegui_codice(gpp, 'collaudo-' + e['id'], s['files'][0]['contenuto'], s.get('input') or '', 20)
+        r = M.esegui_codice(gpp, 'collaudo-' + e['id'], s['files'][0]['contenuto'], s.get('input') or '', int(os.environ.get('COLLAUDO_TEMPO', '20')))
         if not r['compilato']:
             non_compilati.append(e['id'])
             print('\n### NON COMPILA:', e['id'], '\n' + r['messaggi'][:1500])

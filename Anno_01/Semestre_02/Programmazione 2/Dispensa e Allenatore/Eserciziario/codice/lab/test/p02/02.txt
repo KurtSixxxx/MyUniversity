@@ -1,0 +1,11 @@
+A+ 5
+A+ 5
+A- 7
+A? 5
+A? 7
+A- 5
+A? 5
+STAMPA
+B- 1
+UNIONE
+INTERSEZIONE

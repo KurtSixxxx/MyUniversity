@@ -15,6 +15,7 @@ Copia dei contenuti per l'eseguibile:  python motore.py --copia contenuti.json
 """
 import datetime
 import difflib
+import glob
 import html
 import io
 import json
@@ -24,19 +25,57 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
+import threading
 import time
 
 APP_NOME = 'Allenatore Prog2'
-APP_VERSIONE = '3.5'
+APP_VERSIONE = '3.6'
 CONGELATO = getattr(sys, 'frozen', False)
+# Tutti i percorsi partono dal file del programma, MAI dalla cartella corrente (cwd):
+# l'app può essere avviata da un collegamento, da un terminale qualsiasi o dal Finder.
 QUI = os.path.dirname(os.path.abspath(__file__))
 RISORSE = getattr(sys, '_MEIPASS', QUI)                       # file inclusi nell'app
-CARTELLA_EXE = os.path.dirname(sys.executable) if CONGELATO else QUI
+CARTELLA_EXE = os.path.dirname(os.path.abspath(sys.executable)) if CONGELATO else QUI
 MAC = sys.platform == 'darwin'
-# dati dello studente: %APPDATA% su Windows, ~/Library/Application Support sul Mac
-DATI_UTENTE = os.environ.get('ALLENATORE_DATI') or (
-    os.path.join(os.path.expanduser('~'), 'Library', 'Application Support', APP_NOME) if MAC
-    else os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), APP_NOME))
+LINUX = sys.platform.startswith('linux')
+SISTEMA = 'mac' if MAC else 'linux' if LINUX else 'windows'
+
+
+def _cartella_dati():
+    """Dati dello studente: %APPDATA% su Windows, ~/Library/Application Support sul Mac,
+    $XDG_DATA_HOME (~/.local/share) su Linux."""
+    if os.environ.get('ALLENATORE_DATI'):
+        return os.environ['ALLENATORE_DATI']
+    casa = os.path.expanduser('~')
+    if MAC:
+        return os.path.join(casa, 'Library', 'Application Support', APP_NOME)
+    if LINUX:
+        vecchia = os.path.join(casa, APP_NOME)   # posto usato dalle versioni ≤ 3.5: si continua a usarlo
+        if os.path.isdir(vecchia):
+            return vecchia
+        return os.path.join(os.environ.get('XDG_DATA_HOME') or os.path.join(casa, '.local', 'share'), APP_NOME)
+    return os.path.join(os.environ.get('APPDATA') or casa, APP_NOME)
+
+
+def _cartella_cache():
+    """File usa e getta (eseguibili compilati): cache locale, mai nella cartella che si
+    sincronizza (su Windows Roaming non va bene per gli .exe temporanei)."""
+    if os.environ.get('ALLENATORE_DATI'):
+        return os.path.join(os.environ['ALLENATORE_DATI'], 'cache')
+    casa = os.path.expanduser('~')
+    if MAC:
+        base = os.path.join(casa, 'Library', 'Caches')
+    elif LINUX:
+        base = os.environ.get('XDG_CACHE_HOME') or os.path.join(casa, '.cache')
+    else:
+        base = os.environ.get('LOCALAPPDATA') or tempfile.gettempdir()
+    return os.path.join(base, APP_NOME)
+
+
+DATI_UTENTE = _cartella_dati()
+CACHE = _cartella_cache()
+ESECUZIONI = os.path.join(CACHE, 'esecuzioni')   # una sottocartella per ogni compilazione, poi cancellata
 DISPENSA = os.path.normpath(os.path.join(QUI, '..', 'Dispensa'))
 LAVORI = os.path.join(DATI_UTENTE, 'lavori')
 FILE_PROGRESSI = os.path.join(DATI_UTENTE, 'progressi.json')
@@ -510,29 +549,328 @@ class Dati:
 # =====================================================================
 #  3. COMPILAZIONE ED ESECUZIONE
 # =====================================================================
-def trova_gpp():
-    if MAC:
-        # /usr/bin/g++ c'è sempre, ma senza gli strumenti di sviluppo di Apple è solo un
-        # segnaposto che apre la finestra di installazione: prima si controlla xcode-select
-        for c in ('/opt/homebrew/bin/g++', '/usr/local/bin/g++'):
-            if os.path.isfile(c):
-                return c
-        try:
-            ok = subprocess.run(['xcode-select', '-p'], capture_output=True, timeout=10).returncode == 0
-        except (OSError, subprocess.SubprocessError):
-            ok = False
-        return '/usr/bin/g++' if ok and os.path.isfile('/usr/bin/g++') else None
-    g = shutil.which('g++')
-    if g:
-        return g
-    for c in (r'C:\msys64\mingw64\bin\g++.exe', r'C:\msys64\ucrt64\bin\g++.exe',
-              r'C:\MinGW\bin\g++.exe', r'C:\mingw64\bin\g++.exe'):
-        if os.path.exists(c):
+NO_FINESTRA = 0x08000000 if os.name == 'nt' else 0
+TEMPO_ESECUZIONE = 4          # secondi: oltre, il programma viene fermato (ciclo infinito?)
+TEMPO_COMPILAZIONE = 60       # g++ su Windows a freddo (antivirus) può metterci più di 10 s
+LIMITE_OUTPUT = 64 * 1024     # byte di stdout (e di stderr) tenuti: il resto si butta
+LIMITE_MEMORIA = 1024 ** 3    # 1 GB per il programma dello studente (new in un ciclo senza delete)
+
+
+def _numero_versione(percorso):
+    m = re.search(r'g\+\+-(\d+)$', percorso)
+    return int(m.group(1)) if m else 0
+
+
+def candidati_gpp():
+    """Dove si cerca g++, in ordine: PATH, poi i posti di installazione più comuni."""
+    lista = [shutil.which('g++')]
+    if os.name == 'nt':
+        locale = os.environ.get('LOCALAPPDATA', '')
+        lista += [r'C:\msys64\ucrt64\bin\g++.exe', r'C:\msys64\mingw64\bin\g++.exe',
+                  r'C:\msys64\clang64\bin\g++.exe', r'C:\MinGW\bin\g++.exe', r'C:\mingw64\bin\g++.exe',
+                  r'C:\ProgramData\chocolatey\bin\g++.exe',
+                  r'C:\Program Files\CodeBlocks\MinGW\bin\g++.exe',
+                  r'C:\Program Files (x86)\CodeBlocks\MinGW\bin\g++.exe',
+                  r'C:\Program Files (x86)\Dev-Cpp\MinGW64\bin\g++.exe']
+        if locale:   # WinLibs installato con winget
+            lista += glob.glob(os.path.join(locale, 'Microsoft', 'WinGet', 'Packages', 'BrechtSanders.WinLibs*',
+                                            'mingw64', 'bin', 'g++.exe'))
+    else:
+        lista += ['/opt/homebrew/bin/g++', '/usr/local/bin/g++', '/usr/bin/g++']
+        # GCC di Homebrew si chiama g++-14, g++-13…: prima la versione più nuova
+        for base in ('/opt/homebrew/bin', '/usr/local/bin'):
+            lista += sorted(glob.glob(base + '/g++-[0-9]*'), key=_numero_versione, reverse=True)
+    visti, fuori = set(), []
+    for c in lista:
+        if c and os.path.normcase(c) not in visti:
+            visti.add(os.path.normcase(c))
+            fuori.append(c)
+    return fuori
+
+
+def _strumenti_apple():
+    try:
+        return subprocess.run(['xcode-select', '-p'], capture_output=True, timeout=10).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def versione_gpp(percorso):
+    """Prima riga di «g++ --version», oppure None se quel g++ non funziona."""
+    if not percorso or not os.path.isfile(percorso):
+        return None
+    # /usr/bin/g++ sul Mac c'è sempre, ma senza gli strumenti di sviluppo di Apple è solo
+    # un segnaposto che apre la finestra di installazione: prima si chiede a xcode-select
+    if MAC and os.path.realpath(percorso).startswith('/usr/bin/') and not _strumenti_apple():
+        return None
+    r = esegui_limitato([percorso, '--version'], tempo_max=20, env=ambiente_gpp(percorso))
+    if r['codice'] != 0:
+        return None
+    return (r['out'].strip().splitlines() or ['g++'])[0]
+
+
+def trova_gpp(preferito=''):
+    """Il g++ salvato nelle impostazioni se funziona ancora, altrimenti il primo che funziona."""
+    for c in ([preferito] if preferito else []) + candidati_gpp():
+        if versione_gpp(c):
             return c
     return None
 
 
-NO_FINESTRA = 0x08000000 if os.name == 'nt' else 0
+# ---------------------------------------------------------------- esecuzione «in gabbia»
+#  Il codice dello studente può contenere while(true), ricorsioni infinite, cout in un
+#  ciclo o new senza delete. Ogni processo (g++ compreso: cc1plus e ld sono suoi figli)
+#  parte in un gruppo a sé, con un tempo massimo e un tetto all'output; allo scadere si
+#  ferma l'INTERO albero di processi. Su Windows il programma sta anche in un Job Object
+#  con tetto di memoria e «uccidi alla chiusura»: se l'app si chiude, i figli muoiono.
+_ATTIVI = set()
+_ATTIVI_BLOCCO = threading.Lock()
+
+
+class _Lavoro:
+    """Job Object di Windows (ctypes, nessuna dipendenza). Su altri sistemi non fa nulla."""
+
+    def __init__(self, memoria=None):
+        self.h = None
+        if os.name != 'nt':
+            return
+        try:
+            import ctypes
+            from ctypes import wintypes
+            k32 = ctypes.WinDLL('kernel32', use_last_error=True)
+
+            class IO(ctypes.Structure):
+                _fields_ = [(n, ctypes.c_ulonglong) for n in ('a', 'b', 'c', 'd', 'e', 'f')]
+
+            class BASE(ctypes.Structure):
+                _fields_ = [('PerProcessUserTimeLimit', ctypes.c_longlong), ('PerJobUserTimeLimit', ctypes.c_longlong),
+                            ('LimitFlags', wintypes.DWORD), ('MinimumWorkingSetSize', ctypes.c_size_t),
+                            ('MaximumWorkingSetSize', ctypes.c_size_t), ('ActiveProcessLimit', wintypes.DWORD),
+                            ('Affinity', ctypes.c_size_t), ('PriorityClass', wintypes.DWORD),
+                            ('SchedulingClass', wintypes.DWORD)]
+
+            class ESTESA(ctypes.Structure):
+                _fields_ = [('Base', BASE), ('Io', IO), ('ProcessMemoryLimit', ctypes.c_size_t),
+                            ('JobMemoryLimit', ctypes.c_size_t), ('PeakProcessMemoryUsed', ctypes.c_size_t),
+                            ('PeakJobMemoryUsed', ctypes.c_size_t)]
+            k32.CreateJobObjectW.restype = wintypes.HANDLE
+            k32.OpenProcess.restype = wintypes.HANDLE
+            h = k32.CreateJobObjectW(None, None)
+            if not h:
+                return
+            info = ESTESA()
+            info.Base.LimitFlags = 0x2000                      # KILL_ON_JOB_CLOSE
+            if memoria:
+                info.Base.LimitFlags |= 0x100                  # PROCESS_MEMORY
+                info.ProcessMemoryLimit = memoria
+            if not k32.SetInformationJobObject(wintypes.HANDLE(h), 9, ctypes.byref(info), ctypes.sizeof(info)):
+                k32.CloseHandle(wintypes.HANDLE(h))
+                return
+            self.h, self.k32, self.ESTESA, self.wt, self.ct = h, k32, ESTESA, wintypes, ctypes
+        except Exception:
+            self.h = None
+
+    def aggiungi(self, pid):
+        if not self.h:
+            return
+        hp = self.k32.OpenProcess(0x0001 | 0x0100, False, pid)   # PROCESS_TERMINATE | SET_QUOTA
+        if hp:
+            self.k32.AssignProcessToJobObject(self.wt.HANDLE(self.h), self.wt.HANDLE(hp))
+            self.k32.CloseHandle(self.wt.HANDLE(hp))
+
+    def picco_memoria(self):
+        if not self.h:
+            return 0
+        info = self.ESTESA()
+        ok = self.k32.QueryInformationJobObject(self.wt.HANDLE(self.h), 9, self.ct.byref(info),
+                                                self.ct.sizeof(info), None)
+        return info.PeakProcessMemoryUsed if ok else 0
+
+    def chiudi(self):   # con KILL_ON_JOB_CLOSE chiudere l'handle termina ciò che resta
+        if self.h:
+            self.k32.CloseHandle(self.wt.HANDLE(self.h))
+            self.h = None
+
+
+def _limiti_posix(memoria):
+    def imposta():
+        try:
+            import resource
+            if memoria:
+                resource.setrlimit(resource.RLIMIT_AS, (memoria, memoria))
+        except Exception:   # macOS non sempre accetta RLIMIT_AS: si va avanti senza
+            pass
+    return imposta
+
+
+def termina_albero(p):
+    """Ferma il processo e TUTTI i suoi figli (system(), fork, cc1plus di g++…)."""
+    if os.name == 'nt':
+        try:
+            subprocess.run(['taskkill', '/F', '/T', '/PID', str(p.pid)], capture_output=True,
+                           timeout=10, creationflags=NO_FINESTRA)
+        except (OSError, subprocess.SubprocessError):
+            pass
+    else:
+        import signal
+        try:
+            os.killpg(p.pid, signal.SIGKILL)   # start_new_session: il gruppo ha l'id del processo
+        except (OSError, ProcessLookupError):
+            pass
+    try:
+        p.kill()
+    except OSError:
+        pass
+
+
+def termina_tutti():
+    """Alla chiusura dell'app: nessun programma dello studente resta acceso."""
+    with _ATTIVI_BLOCCO:
+        attivi = list(_ATTIVI)
+    for p in attivi:
+        termina_albero(p)
+
+
+def esegui_limitato(argomenti, ingresso=None, tempo_max=TEMPO_ESECUZIONE, limite=LIMITE_OUTPUT,
+                    cwd=None, env=None, memoria=None):
+    """Lancia un processo con tempo massimo, tetto all'output e (opzionale) alla memoria.
+    Restituisce {codice, out, err, scaduto, troncato, memoria_esaurita, errore}."""
+    ris = {'codice': None, 'out': '', 'err': '', 'scaduto': False, 'troncato': False,
+           'memoria_esaurita': False, 'errore': None}
+    kw = dict(stdin=subprocess.PIPE if ingresso is not None else subprocess.DEVNULL,
+              stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=cwd, env=env)
+    lavoro = _Lavoro(memoria) if os.name == 'nt' else None
+    if os.name == 'nt':
+        kw['creationflags'] = NO_FINESTRA | 0x00000200           # CREATE_NEW_PROCESS_GROUP
+    else:
+        kw['start_new_session'] = True                           # gruppo nuovo = si uccide tutto insieme
+        if memoria:
+            kw['preexec_fn'] = _limiti_posix(memoria)
+    try:
+        p = subprocess.Popen(argomenti, **kw)
+    except PermissionError as e:
+        ris['errore'] = 'permesso'
+        ris['err'] = str(e)
+        if lavoro:
+            lavoro.chiudi()
+        return ris
+    except OSError as e:
+        ris['errore'] = str(e)
+        if lavoro:
+            lavoro.chiudi()
+        return ris
+    if lavoro:
+        lavoro.aggiungi(p.pid)
+    with _ATTIVI_BLOCCO:
+        _ATTIVI.add(p)
+    buffer = {'out': bytearray(), 'err': bytearray()}
+    troppo = threading.Event()
+
+    def leggi(flusso, chiave):
+        b = buffer[chiave]
+        try:
+            while True:
+                pezzo = flusso.read1(65536)
+                if not pezzo:
+                    break
+                if len(b) <= limite:
+                    b.extend(pezzo[:limite + 1 - len(b)])
+                if len(b) > limite:        # stampa senza fine: inutile aspettare la scadenza
+                    troppo.set()
+        except (OSError, ValueError):
+            pass
+
+    def scrivi():
+        try:
+            p.stdin.write((ingresso or '').encode('utf-8'))
+        except (OSError, ValueError):     # il programma non legge l'input o è già finito
+            pass
+        try:
+            p.stdin.close()
+        except (OSError, ValueError):
+            pass
+
+    fili = [threading.Thread(target=leggi, args=(p.stdout, 'out'), daemon=True),
+            threading.Thread(target=leggi, args=(p.stderr, 'err'), daemon=True)]
+    if ingresso is not None:
+        fili.append(threading.Thread(target=scrivi, daemon=True))
+    for f in fili:
+        f.start()
+    scadenza = time.monotonic() + tempo_max
+    try:
+        while p.poll() is None:
+            if troppo.is_set():
+                ris['troncato'] = True
+                break
+            if time.monotonic() >= scadenza:
+                ris['scaduto'] = True
+                break
+            try:
+                p.wait(timeout=0.05)
+            except subprocess.TimeoutExpired:
+                pass
+        if p.poll() is None:
+            termina_albero(p)
+        try:
+            p.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            pass
+        for f in fili:
+            f.join(timeout=2)
+        if not ris['scaduto'] and not ris['troncato']:
+            ris['codice'] = p.returncode
+        if any(len(b) > limite for b in buffer.values()):
+            ris['troncato'] = True
+        if lavoro and memoria and lavoro.picco_memoria() >= memoria * 0.85:
+            ris['memoria_esaurita'] = True
+    finally:
+        with _ATTIVI_BLOCCO:
+            _ATTIVI.discard(p)
+        for flusso in (p.stdout, p.stderr):
+            try:
+                flusso.close()
+            except OSError:
+                pass
+        if lavoro:
+            lavoro.chiudi()                # uccide anche eventuali nipoti rimasti
+    ris['out'] = bytes(buffer['out'][:limite]).decode('utf-8', 'replace')
+    ris['err'] = bytes(buffer['err'][:limite]).decode('utf-8', 'replace')
+    return ris
+
+
+def nuova_cartella_esecuzione():
+    os.makedirs(ESECUZIONI, exist_ok=True)
+    return tempfile.mkdtemp(prefix='run-', dir=ESECUZIONI)
+
+
+def rimuovi_cartella(c):
+    """Su Windows l'.exe appena terminato resta bloccato qualche istante: si riprova."""
+    for _ in range(20):
+        try:
+            shutil.rmtree(c)
+            return True
+        except FileNotFoundError:
+            return True
+        except OSError:
+            time.sleep(0.1)
+    shutil.rmtree(c, ignore_errors=True)
+    return not os.path.exists(c)
+
+
+def pulisci_esecuzioni():
+    """All'avvio e alla chiusura: via gli eseguibili rimasti (anche quelli delle vecchie
+    versioni, che stavano in lavori/build)."""
+    for c in (ESECUZIONI, os.path.join(LAVORI, 'build')):
+        if os.path.isdir(c):
+            for nome in os.listdir(c):
+                p = os.path.join(c, nome)
+                if os.path.isdir(p):
+                    shutil.rmtree(p, ignore_errors=True)
+                else:
+                    try:
+                        os.remove(p)
+                    except OSError:
+                        pass
 CODICI_USCITA = {
     3221225477: 'accesso a memoria non valida (segmentation fault): un puntatore nullo '
                 'o già cancellato? un indice fuori dall\'array?',
@@ -558,40 +896,52 @@ def ambiente_gpp(gpp):
 
 def compila(gpp, sorgente, eseguibile):
     """Restituisce (ok, messaggi)."""
-    try:
-        r = subprocess.run([gpp, '-Wall', '-Wextra', '-std=c++17', '-o', eseguibile, sorgente],
-                           capture_output=True, text=True, encoding='utf-8', errors='replace',
-                           timeout=90, env=ambiente_gpp(gpp), creationflags=NO_FINESTRA)
-    except subprocess.TimeoutExpired:
-        return False, 'La compilazione ha superato i 90 secondi.'
-    return r.returncode == 0, (r.stdout + r.stderr).strip()
+    r = esegui_limitato([gpp, '-Wall', '-Wextra', '-std=c++17', '-o', eseguibile, sorgente],
+                        tempo_max=TEMPO_COMPILAZIONE, limite=4 * LIMITE_OUTPUT,
+                        cwd=os.path.dirname(eseguibile), env=ambiente_gpp(gpp))
+    if r['scaduto']:
+        return False, 'La compilazione ha superato i %d secondi ed è stata interrotta.' % TEMPO_COMPILAZIONE
+    if r['errore']:
+        return False, 'Impossibile avviare g++: %s' % (r['err'] or r['errore'])
+    msg = (r['out'] + r['err']).strip()
+    if r['troncato']:
+        msg += '\n\n[… messaggi del compilatore troncati: correggi i primi errori, gli altri spesso ne sono la conseguenza]'
+    return r['codice'] == 0, msg
 
 
-def esegui(gpp, eseguibile, ingresso, tempo_max=10):
+AVVISO_TEMPO = ('Tempo limite di esecuzione superato (%d s): possibile ciclo infinito o ricorsione '
+                'senza fine. Il programma è stato fermato. Se legge da tastiera, scrivi i dati nel riquadro “Input”.')
+AVVISO_TRONCATO = ('Output troncato a %d KB: il programma stampava senza fermarsi (un ciclo infinito '
+                   'con cout?) ed è stato fermato.' % (LIMITE_OUTPUT // 1024))
+
+
+def esegui(gpp, eseguibile, ingresso, tempo_max=TEMPO_ESECUZIONE):
     """Restituisce (codice, stdout, stderr, nota)."""
-    try:
-        r = subprocess.run([eseguibile], input=ingresso, capture_output=True, text=True,
-                           encoding='utf-8', errors='replace', timeout=tempo_max,
-                           cwd=LAVORI, env=ambiente_gpp(gpp), creationflags=NO_FINESTRA)
-    except subprocess.TimeoutExpired as e:
-        out = e.stdout.decode('utf-8', 'replace') if isinstance(e.stdout, bytes) else (e.stdout or '')
-        return None, out, '', ('Il programma non è terminato entro %d secondi. È un ciclo '
-                               'infinito, oppure sta aspettando dati da tastiera: scrivili '
-                               'nel riquadro “Input”.' % tempo_max)
-    except PermissionError:
+    r = esegui_limitato([eseguibile], ingresso=ingresso or '', tempo_max=tempo_max,
+                        cwd=os.path.dirname(eseguibile), env=ambiente_gpp(gpp), memoria=LIMITE_MEMORIA)
+    if r['errore'] == 'permesso':
         if MAC:
             return None, '', '', 'macOS non permette di eseguire il programma (Permission denied).'
         return None, '', '', ('Windows ha bloccato l\'eseguibile (Permission denied). Di solito '
                               'è l\'antivirus che lo scambia per un virus: modifica un po\' il '
                               'codice e ricompila.')
-    except OSError as e:
-        return None, '', '', 'Impossibile eseguire il programma: %s' % e
-    nota = ''
-    if r.returncode != 0:
-        nota = 'Il programma è terminato con codice %d' % r.returncode
-        if r.returncode in CODICI_USCITA:
-            nota += ': ' + CODICI_USCITA[r.returncode]
-    return r.returncode, r.stdout, r.stderr, nota
+    if r['errore']:
+        return None, '', '', 'Impossibile eseguire il programma: %s' % r['errore']
+    note = []
+    if r['scaduto']:
+        note.append(AVVISO_TEMPO % tempo_max)
+    if r['troncato']:
+        note.append(AVVISO_TRONCATO)
+    if r['memoria_esaurita']:
+        note.append('Il programma ha superato il limite di %d MB di memoria: new in un ciclo senza delete, '
+                    'o un array enorme?' % (LIMITE_MEMORIA // 1024 ** 2))
+    codice = r['codice']
+    if codice not in (None, 0):
+        nota = 'Il programma è terminato con codice %d' % codice
+        if codice in CODICI_USCITA:
+            nota += ': ' + CODICI_USCITA[codice]
+        note.append(nota)
+    return codice, r['out'], r['err'], ' '.join(note)
 
 
 def normalizza_output(t):
@@ -681,11 +1031,29 @@ def e_dispensa(c):
         and os.path.isdir(os.path.join(c, 'codice'))
 
 
+def _antenati(cartella, livelli=4):
+    c = os.path.abspath(cartella)
+    for _ in range(livelli + 1):
+        yield c
+        su = os.path.dirname(c)
+        if su == c:
+            break
+        c = su
+
+
+def candidati_dispensa(preferita=''):
+    """Dove cercare la dispensa, senza mai dipendere dalla cartella corrente: accanto
+    all'eseguibile (sys.executable, anche dentro un .app del Mac: Contents/MacOS è 3 livelli
+    sotto) o accanto ai sorgenti (__file__), salendo di qualche cartella."""
+    lista = [preferita, os.environ.get('ALLENATORE_DISPENSA', '')]
+    for base in ([CARTELLA_EXE] if CONGELATO else []) + [QUI]:
+        for c in _antenati(base):
+            lista += [os.path.join(c, 'Dispensa'), os.path.join(c, 'Dispensa e Allenatore', 'Dispensa'), c]
+    return lista
+
+
 def trova_dispensa(preferita=''):
-    candidati = [preferita, os.environ.get('ALLENATORE_DISPENSA', ''),
-                 os.path.join(CARTELLA_EXE, 'Dispensa'), os.path.join(CARTELLA_EXE, '..', 'Dispensa'),
-                 os.path.join(QUI, '..', 'Dispensa')]
-    for c in candidati:
+    for c in candidati_dispensa(preferita):
         if c and e_dispensa(c):
             return os.path.normpath(os.path.abspath(c))
     return None
@@ -745,20 +1113,182 @@ def _leggi_rel(rel):
         return None
 
 
+# ---------------------------------------------------------------- l'Eserciziario (volume a parte)
+#  Cartella «Eserciziario» accanto alla dispensa (stesso livello), con il formato descritto in
+#  Eserciziario/estensioni.tex. I percorsi dei file si scrivono come '../Eserciziario/...',
+#  relativi alla dispensa, così _leggi_rel e file_se_esiste funzionano senza modifiche.
+_TEST_COPIA = {}
+LIV_ETICHETTA = {'facile': 1, 'medio': 2, 'difficile': 3, 'esame': 3, 'kit': 2}
+
+
+def cartella_eserciziario():
+    c = os.path.normpath(os.path.join(DISPENSA, '..', 'Eserciziario'))
+    return c if os.path.isfile(os.path.join(c, 'estensioni.tex')) else None
+
+
+def _leggi_es(nome):
+    """Un .tex dell'Eserciziario, SENZA i commenti LaTeX (in testa ai file ci sono esempi
+    come «\\begin{problema}{id}…» che il parser non deve prendere per veri)."""
+    with io.open(os.path.join(cartella_eserciziario(), nome), encoding='utf-8') as f:
+        return re.sub(r'(?<!\\)%.*', '', f.read().replace('\r\n', '\n'))
+
+
+def _rel_es(rel):
+    return '../Eserciziario/' + rel.strip() if rel and rel.strip() else None
+
+
+_RE_PARTENZA = re.compile(r'\\partenza\{([^}]*)\}')
+_RE_SBARRE = re.compile(r'\\sbarre\{\d\}\s*')
+
+
+def _livello(x, base=2):
+    try:
+        return max(1, min(3, int(str(x).strip())))
+    except ValueError:
+        return base
+
+
+def _codice_blocco(rel):
+    t = _leggi_rel(_rel_es(rel)) if rel else None
+    if not t:
+        return ''
+    t = re.sub(r'^//\s*(SOLO FRAMMENTO|NON COMPILA)\s*\n', '', t)   # marcatori per verifica.py
+    return '\n' + K_S + t.rstrip('\n') + K_E + '\n'
+
+
+def leggi_eserciziario(d):
+    """Aggiunge a d (Dati) quiz, orale ed esercizi dell'Eserciziario; restituisce problemi e sfide."""
+    base = cartella_eserciziario()
+    problemi, sfide = [], []
+    if not base:
+        return problemi, sfide
+    for n in range(1, 15):
+        nome = 'm%02d.tex' % n
+        if not os.path.isfile(os.path.join(base, nome)):
+            continue
+        try:
+            s = _leggi_es(nome)
+            # quiz con il codice
+            sez = sezione(s, 'Quiz')
+            quiz = ambienti(sez, 'quizc', 3)
+            sol = ambienti(sez, 'soluzione', 0)
+            risposte = risposte_soluzione(sol[0][2]) if sol else []
+            for k, (_, args, corpo) in enumerate(quiz):
+                lettera, _, commento = risposte[k] if k < len(risposte) else (None, '', '')
+                opzioni = [latex_a_testo(x) for x in dividi_item(corpo)]
+                if lettera is None or len(opzioni) < 2:
+                    d.avvisi.append('Eserciziario M%d quiz %d senza risposta' % (n, k + 1))
+                    continue
+                d.quiz.append({'id': 'm%02d-x%02d' % (n, k + 1), 'modulo': n, 'numero': 100 + k + 1,
+                               'liv': _livello(args[0]),
+                               'domanda': latex_a_testo(args[1]) + _codice_blocco(args[2]),
+                               'opzioni': opzioni, 'giusta': ord(lettera) - 65,
+                               'commento': latex_a_testo(commento)})
+            # orale con risposta modello
+            for k, (_, args, corpo) in enumerate(ambienti(s, 'oraled', 2)):
+                d.orale.append({'id': 'm%02d-y%02d' % (n, k + 1), 'modulo': n, 'liv': _livello(args[0]),
+                                'domanda': latex_a_testo(args[1]), 'risposta': latex_a_testo(corpo)})
+            # esercizi dall'11 in poi + soluzioni
+            soluzioni = {}
+            nome_sol = 'soluzioni%02d.tex' % n
+            if os.path.isfile(os.path.join(base, nome_sol)):
+                parti = re.split(r'\\textbf\{Esercizio\s+(\d+)\.(\d+)\}', _leggi_es(nome_sol))
+                for i in range(1, len(parti) - 2, 3):
+                    pezzo = parti[i + 2]
+                    fine = pezzo.find('\\codice')
+                    uscite = re.findall(r'\\uscita\{([^}]*)\}', pezzo)
+                    ingressi = re.findall(r'\\ingresso\{([^}]*)\}', pezzo)
+                    soluzioni[int(parti[i + 1])] = {
+                        'commento': latex_a_testo(pezzo[:fine if fine >= 0 else len(pezzo)]).lstrip('—–- \n'),
+                        'files': [_rel_es(x) for x in re.findall(r'\\codice\{([^}]*)\}', pezzo)],
+                        'input': _rel_es(ingressi[0]) if ingressi else None,
+                        'output': _rel_es(uscite[0]) if uscite else None, 'altre_uscite': []}
+            for k, (_, args, corpo) in enumerate(ambienti(s, 'eserciziod', 2), 11):
+                partenza = _RE_PARTENZA.search(corpo)
+                sol = soluzioni.get(k, {'commento': 'Soluzione non trovata.', 'files': [], 'input': None, 'output': None})
+                d.esercizi.append({
+                    'id': 'm%02d-e%02d' % (n, k), 'modulo': n, 'tipo': 'es', 'numero': k,
+                    'titolo': senza_marcatori(latex_a_testo(args[0])), 'liv': _livello(args[1]),
+                    'difficolta': {1: 'facile', 2: 'medio', 3: 'difficile'}[_livello(args[1])],
+                    'testo': latex_a_testo(_RE_PARTENZA.sub('', corpo)),
+                    'partenza': _rel_es(partenza.group(1)) if partenza else None,
+                    'soluzione': sol})
+        except Exception as e:   # un modulo difettoso non blocca il resto
+            d.avvisi.append('Eserciziario modulo %d: %s' % (n, e))
+    # simulazione di laboratorio
+    if os.path.isfile(os.path.join(base, 'laboratorio.tex')):
+        try:
+            for _, args, corpo in ambienti(_leggi_es('laboratorio.tex'), 'problema', 3):
+                pid = args[0].strip().lower()
+                cartella_test = os.path.join(base, 'codice', 'lab', 'test', pid)
+                test = sorted(x[:-4] for x in os.listdir(cartella_test) if x.endswith('.txt')) if os.path.isdir(cartella_test) else []
+                partenza = _RE_PARTENZA.search(corpo)
+                testo = re.sub(r'\\(ingresso|uscita)\{[^}]*\}', '', _RE_PARTENZA.sub('', corpo))
+                testo = re.sub(r'Esempio di input e output:\s*$', '', testo.strip())
+                problemi.append({'id': pid, 'titolo': senza_marcatori(latex_a_testo(args[1])),
+                                 'categoria': 'oop' if args[2].strip() == 'oop' else 'strutture',
+                                 'testo': latex_a_testo(testo),
+                                 'partenza': _rel_es(partenza.group(1)) if partenza else None,
+                                 'soluzione': _rel_es('codice/lab/%s.cpp' % pid),
+                                 'test': [{'nome': t, 'input': _rel_es('codice/lab/test/%s/%s.txt' % (pid, t)),
+                                           'output': _rel_es('codice/lab/test/%s/%s.out' % (pid, t))} for t in test]})
+        except Exception as e:
+            d.avvisi.append('Eserciziario, laboratorio: %s' % e)
+    # debug in 60 secondi
+    if os.path.isfile(os.path.join(base, 'debug.tex')):
+        try:
+            spieg = {}
+            if os.path.isfile(os.path.join(base, 'soluzioni-debug.tex')):
+                parti = re.split(r'\\textbf\{Bug\s+(\d+)\}', _leggi_es('soluzioni-debug.tex'))
+                for i in range(1, len(parti) - 1, 2):
+                    m = re.match(r'\s*\\riga\{([\d,\s]+)\}', parti[i + 1])
+                    righe = [int(x) for x in m.group(1).split(',')] if m else []
+                    spieg[int(parti[i])] = (righe, latex_a_testo(parti[i + 1][m.end() if m else 0:]).lstrip('—–- \n'))
+            for k, (_, args, corpo) in enumerate(ambienti(_leggi_es('debug.tex'), 'bug', 3), 1):
+                righe, spiegazione = spieg.get(k, ([], ''))
+                codice = _leggi_rel(_rel_es(args[2])) or ''
+                codice = re.sub(r'^//\s*NON COMPILA\s*\n', '', codice)
+                spost = 1 if (_leggi_rel(_rel_es(args[2])) or '').startswith('// NON COMPILA') else 0
+                if not righe:
+                    d.avvisi.append('Debug %d senza riga giusta' % k)
+                    continue
+                sfide.append({'id': 'bug%02d' % k, 'liv': _livello(args[0]),
+                              'titolo': senza_marcatori(latex_a_testo(args[1])),
+                              'domanda': latex_a_testo(corpo), 'codice': codice.rstrip('\n'),
+                              'righe': [r - spost for r in righe], 'spiegazione': spiegazione})
+        except Exception as e:
+            d.avvisi.append('Eserciziario, debug: %s' % e)
+    return problemi, sfide
+
+
+def difficolta_dispensa():
+    base = cartella_eserciziario()
+    try:
+        with io.open(os.path.join(base, 'difficolta.json'), encoding='utf-8') as f:
+            return json.load(f).get('voci', {})
+    except (OSError, ValueError, TypeError):
+        return {}
+
+
 def costruisci_catalogo():
     d = Dati()
+    problemi, sfide = leggi_eserciziario(d)
+    livelli = difficolta_dispensa()
     cat = {'versione_app': APP_VERSIONE,
            'generato': datetime.datetime.now().isoformat(timespec='minutes'),
            'moduli': {str(k): v for k, v in d.moduli.items()},
            'calendario': [{'giorno': g, 'argomento': a, 'obiettivo': o} for g, a, o in d.calendario],
-           'avvisi': d.avvisi, 'quiz': [], 'orale': [], 'esercizi': []}
+           'avvisi': d.avvisi, 'quiz': [], 'orale': [], 'esercizi': [], 'problemi': [], 'debug': [],
+           'eserciziario': bool(cartella_eserciziario())}
+    # difficoltà 1..3 su ogni voce: dall'Eserciziario (nel .tex), da difficolta.json o dall'etichetta
     for q in d.quiz:
         cat['quiz'].append({'id': q['id'], 'modulo': q['modulo'], 'rif': q.get('modulo_rif'),
+                            'liv': q.get('liv') or livelli.get(q['id'], 2),
                             'domanda': a_html(q['domanda']),
                             'opzioni': [html_in_linea(o) for o in q['opzioni']],
                             'giusta': q['giusta'], 'commento': a_html(q['commento'])})
     for o in d.orale:
-        cat['orale'].append({'id': o['id'], 'modulo': o['modulo'],
+        cat['orale'].append({'id': o['id'], 'modulo': o['modulo'], 'liv': o.get('liv') or livelli.get(o['id'], 2),
                              'domanda': html_in_linea(o['domanda']), 'risposta': a_html(o['risposta'])})
     for e in d.esercizi:
         sol = e['soluzione']
@@ -767,11 +1297,96 @@ def costruisci_catalogo():
         cat['esercizi'].append({
             'id': e['id'], 'modulo': e['modulo'], 'tipo': e['tipo'], 'numero': e.get('numero'),
             'titolo': e['titolo'], 'difficolta': e['difficolta'], 'testo': a_html(e['testo']),
+            'liv': e.get('liv') or (3 if e['tipo'] in ('lab', 'esame') else LIV_ETICHETTA.get(e['difficolta'], 2)),
+            'partenza': _leggi_rel(e.get('partenza')),
             'soluzione': {'commento': a_html(sol.get('commento', '')), 'files': files,
                           'input': _leggi_rel(sol.get('input')), 'output': _leggi_rel(sol.get('output')),
                           'altre_uscite': [{'nome': os.path.basename(x), 'contenuto': _leggi_rel(x) or ''}
                                            for x in sol.get('altre_uscite', [])]}})
+    for p in problemi:
+        cat['problemi'].append({
+            'id': p['id'], 'titolo': p['titolo'], 'categoria': p['categoria'], 'testo': a_html(p['testo']),
+            'partenza': _leggi_rel(p['partenza']) or '', 'soluzione': _leggi_rel(p['soluzione']) or '',
+            'esempio': next(({'input': _leggi_rel(t['input']), 'output': _leggi_rel(t['output'])}
+                             for t in p['test'][:1]), None),
+            'n_test': len(p['test'])})
+    for b in sfide:
+        cat['debug'].append({**b, 'domanda': html_in_linea(b['domanda']), 'spiegazione': a_html(b['spiegazione'])})
     return cat
+
+
+def test_problema(pid):
+    """I test (nascosti) di un problema di laboratorio: [(nome, input, output atteso)].
+    Si leggono al momento della correzione: non stanno nel catalogo che arriva al JavaScript."""
+    if not re.match(r'^p\d{2}$', pid or ''):
+        return []
+    if not cartella_eserciziario():
+        return [tuple(t) for t in _TEST_COPIA.get(pid, [])]
+    d = os.path.join(cartella_eserciziario(), 'codice', 'lab', 'test', pid)
+    out = []
+    for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+        if f.endswith('.txt') and os.path.isfile(os.path.join(d, f[:-4] + '.out')):
+            with io.open(os.path.join(d, f), encoding='utf-8') as a, io.open(os.path.join(d, f[:-4] + '.out'), encoding='utf-8') as b:
+                out.append((f[:-4], a.read(), b.read()))
+    return out
+
+
+# ---------------------------------------------------------------- la dispensa in PDF
+PDF_VARIANTI = ('light', 'dark')
+
+
+def file_pdf(variante, cartella=None):
+    """dispensa-light.pdf / dispensa-dark.pdf della dispensa in uso, se esiste."""
+    if variante not in PDF_VARIANTI:
+        return None
+    f = os.path.join(cartella or DISPENSA, 'dispensa-%s.pdf' % variante)
+    return f if os.path.isfile(f) else None
+
+
+def _indice_copia():
+    try:
+        with io.open(os.path.join(RISORSE, 'contenuti.json'), encoding='utf-8') as f:
+            return (json.load(f).get('pdf') or {}).get('indice') or []
+    except (OSError, ValueError):
+        return []
+
+
+def indice_pdf(cartella=None):
+    """Segnalibri del PDF: [[livello, titolo, pagina], …] (capitoli = moduli, sezioni = le 8 parti).
+    Si leggono con PyMuPDF quando c'è (sviluppo, costruzione dell'app) e si tengono in cache;
+    l'eseguibile, che PyMuPDF non lo include, usa la cache o l'indice salvato nella copia dei contenuti."""
+    pdf = file_pdf('light', cartella) or file_pdf('dark', cartella)
+    if not pdf:
+        return _indice_copia()
+    chiave = '%s|%d|%d' % (os.path.abspath(pdf), os.path.getsize(pdf), int(os.path.getmtime(pdf)))
+    cache = os.path.join(CACHE, 'indice-pdf.json')
+    try:
+        with io.open(cache, encoding='utf-8') as f:
+            c = json.load(f)
+        if c.get('chiave') == chiave:
+            return c['indice']
+    except (OSError, ValueError, KeyError):
+        pass
+    try:
+        try:
+            import pymupdf as mu
+        except ImportError:
+            import fitz as mu
+        with mu.open(pdf) as d:
+            indice = [[int(l), re.sub(r'\s+', ' ', str(t)).strip(), int(p)] for l, t, p, *_ in d.get_toc() if p > 0]
+    except Exception:
+        return _indice_copia()
+    try:
+        os.makedirs(CACHE, exist_ok=True)
+        with io.open(cache, 'w', encoding='utf-8') as f:
+            json.dump({'chiave': chiave, 'indice': indice}, f, ensure_ascii=False)
+    except OSError:
+        pass
+    return indice
+
+
+def info_pdf(cartella=None):
+    return {'indice': indice_pdf(cartella), 'varianti': [v for v in PDF_VARIANTI if file_pdf(v, cartella)]}
 
 
 def carica_catalogo(preferita=''):
@@ -785,6 +1400,7 @@ def carica_catalogo(preferita=''):
             cat = costruisci_catalogo()
             cat['fonte'] = 'dispensa'
             cat['percorso'] = trovata
+            cat['pdf'] = info_pdf(trovata)
             return cat
         except Exception as e:  # dispensa illeggibile: si usa la copia
             errore = str(e)
@@ -794,6 +1410,9 @@ def carica_catalogo(preferita=''):
             cat = json.load(f)
         cat['fonte'] = 'copia'
         cat['percorso'] = None
+        global _TEST_COPIA
+        _TEST_COPIA = cat.pop('test_lab', None) or {}    # i test nascosti non vanno al JavaScript
+        cat['pdf'] = {'indice': (cat.get('pdf') or {}).get('indice') or [], 'varianti': []}
         if errore:
             cat.setdefault('avvisi', []).append('Dispensa non leggibile: ' + errore)
         return cat
@@ -829,11 +1448,19 @@ def salva_lavoro(id_, codice):
         f.write(codice)
 
 
-def esegui_codice(gpp, id_, codice, ingresso='', tempo_max=10):
+def esegui_codice(gpp, id_, codice, ingresso='', tempo_max=TEMPO_ESECUZIONE):
+    """Compila ed esegue in una cartella usa e getta (cache dell'app), cancellata subito dopo."""
     salva_lavoro(id_, codice)
+    cartella = nuova_cartella_esecuzione()
+    try:
+        return _esegui_codice(gpp, id_, ingresso, tempo_max, cartella)
+    finally:
+        rimuovi_cartella(cartella)
+
+
+def _esegui_codice(gpp, id_, ingresso, tempo_max, cartella):
     sorgente = percorso_lavoro(id_)
-    os.makedirs(os.path.join(LAVORI, 'build'), exist_ok=True)
-    eseguibile = os.path.join(LAVORI, 'build', id_ + '.exe')
+    eseguibile = os.path.join(cartella, id_ + ('.exe' if os.name == 'nt' else '.out'))
     t0 = time.time()
     ok, msg = compila(gpp, sorgente, eseguibile)
     msg = msg.replace(os.path.join(LAVORI, ''), '').replace(LAVORI.replace('\\', '/') + '/', '')
@@ -849,9 +1476,155 @@ def esegui_codice(gpp, id_, codice, ingresso='', tempo_max=10):
         ingresso += '\n'
     t0 = time.time()
     codice_uscita, out, err, nota = esegui(gpp, eseguibile, ingresso, tempo_max)
-    ris.update({'uscita': codice_uscita, 'stdout': (out or '')[:300000], 'stderr': (err or '')[:50000],
-                'nota': nota, 'tempo_esecuzione': round(time.time() - t0, 2)})
+    ris.update({'uscita': codice_uscita, 'stdout': out or '', 'stderr': err or '',
+                'nota': nota, 'tempo_esecuzione': round(time.time() - t0, 2), 'tempo_max': tempo_max})
     return ris
+
+
+# ---------------------------------------------------------------- «Controlla memoria»
+SPIEGA_MEMORIA = {
+    'doppio_delete': 'lo stesso blocco è stato liberato due volte (doppio delete)',
+    'delete_senza_quadre': 'blocco creato con new[] ma liberato con delete (servono le quadre: delete[])',
+    'delete_quadre_su_new': 'blocco creato con new ma liberato con delete[]',
+    'oltre_la_fine': 'qualcuno ha scritto oltre la fine del blocco (indice fuori dall\'array? un <= al posto di <?)',
+    'scritto_dopo_delete': 'il blocco è stato modificato DOPO il delete (puntatore pendente usato ancora)',
+}
+
+
+def _sorgente_tracciato(codice):
+    """Il codice dello studente con traccia_memoria.h inserito dopo l'ultimo #include;
+    #line rimette i numeri di riga originali (errori e perdite indicano la riga vera)."""
+    with io.open(os.path.join(RISORSE if os.path.isfile(os.path.join(RISORSE, 'traccia_memoria.h')) else QUI,
+                              'traccia_memoria.h'), encoding='utf-8') as f:
+        traccia = f.read()
+    righe = codice.split('\n')
+    ultimo = max([i for i, r in enumerate(righe) if r.lstrip().startswith('#include')], default=-1)
+    prima, dopo = righe[:ultimo + 1], righe[ultimo + 1:]
+    return '\n'.join(prima + [traccia, '#line %d "esercizio.cpp"' % (ultimo + 2)] + dopo)
+
+
+def controlla_memoria(gpp, id_, codice, ingresso='', tempo_max=TEMPO_ESECUZIONE):
+    """Compila con il tracciamento di new/delete (e, su Mac e Linux, AddressSanitizer +
+    UndefinedBehaviorSanitizer), esegue e restituisce il bilancio della memoria."""
+    percorso_lavoro(id_)                                   # valida l'identificativo
+    cartella = nuova_cartella_esecuzione()
+    try:
+        sorgente = os.path.join(cartella, 'esercizio.cpp')
+        with io.open(sorgente, 'w', encoding='utf-8', newline='\n') as f:
+            f.write(_sorgente_tracciato(codice))
+        eseguibile = os.path.join(cartella, 'esercizio' + ('.exe' if os.name == 'nt' else '.out'))
+        base = [gpp, '-Wall', '-Wextra', '-std=c++17', '-g', '-O0', '-o', eseguibile, sorgente]
+        sanitizer = []
+        if os.name != 'nt':
+            sanitizer = ['-fsanitize=address,undefined', '-fno-omit-frame-pointer']
+        r = esegui_limitato(base[:1] + sanitizer + base[1:], tempo_max=TEMPO_COMPILAZIONE, limite=4 * LIMITE_OUTPUT,
+                            cwd=cartella, env=ambiente_gpp(gpp))
+        if sanitizer and r['codice'] != 0:                 # sanitizer non installati: si va senza
+            sanitizer = []
+            r = esegui_limitato(base, tempo_max=TEMPO_COMPILAZIONE, limite=4 * LIMITE_OUTPUT,
+                                cwd=cartella, env=ambiente_gpp(gpp))
+        msg = (r['out'] + r['err']).strip().replace(os.path.join(cartella, ''), '')
+        ris = {'compilato': r['codice'] == 0, 'messaggi': msg, 'sanitizer': bool(sanitizer),
+               'diagnostica': [{'riga': int(m.group(1)), 'colonna': int(m.group(2)),
+                                'tipo': 'errore' if 'error' in m.group(3) else 'avviso', 'testo': m.group(4).strip()}
+                               for m in _RE_DIAG.finditer(msg)][:60]}
+        if not ris['compilato']:
+            return ris
+        env = ambiente_gpp(gpp)
+        env['ASAN_OPTIONS'] = 'detect_leaks=0:abort_on_error=0'   # le perdite le conta il tracciamento
+        if ingresso and not ingresso.endswith('\n'):
+            ingresso += '\n'
+        e = esegui_limitato([eseguibile], ingresso=ingresso, tempo_max=tempo_max, cwd=cartella, env=env,
+                            memoria=None if sanitizer else LIMITE_MEMORIA)
+        perdite, errori, bilancio, altro = {}, [], None, []
+        for riga in (e['err'] or '').split('\n'):
+            m = re.match(r'@@MEM@@ (\w+) (.*)$', riga.strip())
+            if not m:
+                altro.append(riga)
+                continue
+            parti = m.group(2).split()
+            if m.group(1) == 'perso':
+                b, rr, arr = int(parti[0]), int(parti[1]), parti[2] == '1'
+                v = perdite.setdefault(rr, {'riga': rr, 'blocchi': 0, 'byte': 0, 'array': arr})
+                v['blocchi'] += 1
+                v['byte'] += b
+            elif m.group(1) == 'errore':
+                voce = {'tipo': parti[0], 'riga': int(parti[1]), 'testo': SPIEGA_MEMORIA.get(parti[0], parti[0])}
+                if voce not in errori:
+                    errori.append(voce)
+            elif m.group(1) == 'bilancio':
+                a, l, pb, pn, pi = (int(x) for x in parti[:5])
+                bilancio = {'allocazioni': a, 'liberazioni': l, 'persi_byte': pb, 'persi_blocchi': pn, 'picco': pi}
+        stderr = '\n'.join(altro).strip()
+        asan = ''
+        if 'Sanitizer' in stderr or 'runtime error' in stderr:
+            righe = [x for x in stderr.split('\n') if 'ERROR' in x or 'runtime error' in x or 'esercizio.cpp' in x]
+            asan = '\n'.join(righe[:12])
+        nota = ''
+        if e['scaduto']:
+            nota = AVVISO_TEMPO % tempo_max
+        elif bilancio is None:
+            nota = ('Il programma si è interrotto prima della fine (crash): il bilancio della memoria '
+                    'non è completo.' + (' ' + CODICI_USCITA.get(e['codice'], '') if e['codice'] in CODICI_USCITA else ''))
+        ris.update({'uscita': e['codice'], 'stdout': e['out'], 'stderr': stderr, 'nota': nota, 'asan': asan,
+                    'bilancio': bilancio, 'perdite': sorted(perdite.values(), key=lambda v: v['riga']),
+                    'errori': errori})
+        return ris
+    finally:
+        rimuovi_cartella(cartella)
+
+
+# ---------------------------------------------------------------- simulazione di laboratorio
+def valuta_laboratorio(gpp, consegne, tempo_max=TEMPO_ESECUZIONE):
+    """consegne: [{'id': 'p03', 'codice': '...'}]. Ogni problema vale 30/numero problemi;
+    i punti di un problema sono proporzionali ai test superati (il 01 è l'esempio visibile,
+    gli altri erano nascosti). Lode: tutti i test, nessun avviso, nessuna perdita di memoria."""
+    if not consegne:
+        return {'errore': 'Nessun problema consegnato.'}
+    peso = 30.0 / len(consegne)
+    risultati, totale, perfetti = [], 0.0, True
+    for c in consegne:
+        pid = str(c.get('id', ''))
+        test = test_problema(pid)
+        codice = str(c.get('codice') or '')
+        salva_lavoro('lab-' + pid, codice)
+        voce = {'id': pid, 'peso': round(peso, 2), 'test': [], 'superati': 0, 'totale': len(test)}
+        cartella = nuova_cartella_esecuzione()
+        try:
+            sorgente = os.path.join(cartella, 'esercizio.cpp')
+            with io.open(sorgente, 'w', encoding='utf-8', newline='\n') as f:
+                f.write(codice)
+            exe = os.path.join(cartella, 'esercizio' + ('.exe' if os.name == 'nt' else '.out'))
+            ok, msg = compila(gpp, sorgente, exe)
+            msg = msg.replace(os.path.join(cartella, ''), '')
+            voce['compilato'] = ok
+            voce['messaggi'] = msg
+            voce['avvisi'] = len(re.findall(r':\d+:\d+:\s*warning:', msg))
+            if ok:
+                for nome, ingresso, atteso in test:
+                    codice_uscita, out, err, nota = esegui(gpp, exe, ingresso, tempo_max)
+                    giusto = codice_uscita == 0 and normalizza_output(out) == normalizza_output(atteso)
+                    voce['superati'] += giusto
+                    voce['test'].append({'nome': nome, 'ok': giusto, 'visibile': nome == '01',
+                                         'input': ingresso[:3000], 'atteso': atteso[:3000],
+                                         'ottenuto': (out or '')[:3000], 'nota': nota})
+        finally:
+            rimuovi_cartella(cartella)
+        if voce['compilato'] and test:
+            m = controlla_memoria(gpp, 'lab-' + pid, codice, test[0][1], tempo_max)
+            voce['memoria'] = {'bilancio': m.get('bilancio'), 'perdite': m.get('perdite', []),
+                               'errori': m.get('errori', [])}
+        punti = peso * voce['superati'] / voce['totale'] if voce['totale'] and voce.get('compilato') else 0.0
+        voce['punti'] = round(punti, 1)
+        totale += punti
+        mem = voce.get('memoria') or {}
+        if not (voce.get('compilato') and voce['superati'] == voce['totale'] and voce['avvisi'] == 0
+                and not mem.get('perdite') and not mem.get('errori')):
+            perfetti = False
+        risultati.append(voce)
+    voto = int(round(totale))
+    return {'problemi': risultati, 'punti': round(totale, 1), 'voto': voto,
+            'lode': perfetti and voto >= 30, 'superato': voto >= 18}
 
 
 _RE_DIAG_FILE = re.compile(r'^(.*?):(\d+):(\d+):\s*(fatal error|error|warning):\s*(.*)$', re.M)
@@ -862,24 +1635,22 @@ def controlla_sintassi(gpp, id_, codice):
     esecuzione). Su una copia a parte, così non tocca il file salvato. Restituisce solo
     i messaggi che riguardano il file dell'esercizio (non quelli dentro le librerie)."""
     percorso_lavoro(id_)                        # valida l'identificativo
-    cartella = os.path.join(LAVORI, 'controllo')
+    cartella = os.path.join(CACHE, 'controllo')
     os.makedirs(cartella, exist_ok=True)
     sorgente = os.path.join(cartella, id_ + '.cpp')
     with io.open(sorgente, 'w', encoding='utf-8', newline='\n') as f:
         f.write(codice)
-    try:
-        r = subprocess.run([gpp, '-fsyntax-only', '-Wall', '-Wextra', '-std=c++17', '-fmax-errors=30', sorgente],
-                           capture_output=True, text=True, encoding='utf-8', errors='replace',
-                           timeout=20, env=ambiente_gpp(gpp), creationflags=NO_FINESTRA, cwd=cartella)
-    except subprocess.TimeoutExpired:
+    r = esegui_limitato([gpp, '-fsyntax-only', '-Wall', '-Wextra', '-std=c++17', '-fmax-errors=30', sorgente],
+                        tempo_max=20, limite=4 * LIMITE_OUTPUT, env=ambiente_gpp(gpp), cwd=cartella)
+    if r['scaduto'] or r['errore']:
         return {'ok': False, 'diagnostica': [], 'scaduto': True}
     diag, nome = [], os.path.normcase(os.path.abspath(sorgente))
-    for m in _RE_DIAG_FILE.finditer(r.stderr or ''):
+    for m in _RE_DIAG_FILE.finditer(r['err'] or ''):
         if os.path.normcase(os.path.abspath(os.path.join(cartella, m.group(1)))) != nome:
             continue
         diag.append({'riga': int(m.group(2)), 'colonna': int(m.group(3)),
                      'tipo': 'errore' if 'error' in m.group(4) else 'avviso', 'testo': m.group(5).strip()})
-    return {'ok': r.returncode == 0, 'diagnostica': diag[:60]}
+    return {'ok': r['codice'] == 0, 'diagnostica': diag[:60]}
 
 
 def confronta_output(atteso, ottenuto):
@@ -989,6 +1760,8 @@ def contenuto_file_vscode(cat, e):
           'apri questo esercizio e premi «Importa da VS Code» (oppure Ctrl+A, Ctrl+C e incolla).',
           'L\'output atteso è nella scheda «Confronto» dell\'app.']
     righe = [('// ' + r).rstrip() for r in c[1:]]
+    if e.get('partenza'):   # esercizi dell'Eserciziario: si parte dal codice con le firme già scritte
+        return '\n'.join([INIZIO_CONSEGNA] + righe + [FINE_CONSEGNA, '']) + e['partenza']
     return '\n'.join([INIZIO_CONSEGNA] + righe + [FINE_CONSEGNA, '',
                      '#include <iostream>', 'using namespace std;', '', 'int main() {', '    ',
                      '    return 0;', '}', ''])

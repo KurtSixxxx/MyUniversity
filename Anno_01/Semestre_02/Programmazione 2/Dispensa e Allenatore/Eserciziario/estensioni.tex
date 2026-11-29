@@ -1,0 +1,67 @@
+% =====================================================================
+%  ESTENSIONI dell'Eserciziario (dopo ../Dispensa/preambolo.tex).
+%  Le stesse macro sono lette da Allenatore/motore.py: cambiale con cura.
+%
+%   \sbarre{1|2|3}                         difficoltà a 3 sbarre (base, intermedio, esame)
+%   \begin{quizc}{diff}{domanda}{file.cpp}  quiz con frammento di codice (file vuoto = senza)
+%     \item ...                             risposte; soluzioni nel box «soluzione» dopo i quiz
+%   \begin{oraled}{diff}{domanda}           domanda d'orale: risposta modello + punti chiave
+%   \begin{eserciziod}{titolo}{diff}        esercizio (numerato da 11 in poi in ogni modulo)
+%     \partenza{file.cpp}                   codice di partenza con le firme già scritte
+%   \begin{problema}{id}{titolo}{oop|strutture}  problema della simulazione di laboratorio
+%     (test in codice/lab/test/<id>/NN.txt; il 01 è l'esempio visibile, gli altri sono nascosti)
+%   \begin{bug}{diff}{titolo}{file.cpp}     sfida «Debug in 60 secondi»
+% =====================================================================
+
+% ---------- difficoltà: tre sbarre verticali come il segnale di rete ----------
+\definecolor{diff1}{HTML}{1A7F37}
+\definecolor{diff2}{HTML}{BC4C00}
+\definecolor{diff3}{HTML}{CF222E}
+\newcommand{\sbarre}[1]{%
+  \begin{tikzpicture}[baseline=0pt,x=1pt,y=1pt]
+    \fill[sfondo,rounded corners=1pt] (-1.2,-1.2) rectangle (10.4,10.2);   % fondino: leggibile anche sui titoli colorati
+    \foreach \i/\h in {1/4,2/6.5,3/9} {
+      \ifnum\i>#1\relax
+        \fill[black!22!sfondo] ({(\i-1)*3.4},0) rectangle ++(2.4,\h);
+      \else
+        \fill[diff#1] ({(\i-1)*3.4},0) rectangle ++(2.4,\h);
+      \fi
+    }
+  \end{tikzpicture}}
+\newcommand{\nomediff}[1]{\ifcase#1\or base\or intermedio\or esame\fi}
+
+% ---------- quiz con il codice ----------
+\newenvironment{quizc}[3]{%
+  \refstepcounter{domanda}%
+  \par\medskip\noindent\textbf{Domanda \thedomanda.}\ \sbarre{#1}\ #2
+  \if\relax\detokenize{#3}\relax\else
+    \lstinputlisting[aboveskip=0.4em,belowskip=0.2em]{#3}\fi
+  \begin{enumerate}[label=\textbf{\Alph*)},leftmargin=2.2em,itemsep=0.1em]}%
+  {\end{enumerate}}
+
+% ---------- orale con difficoltà ----------
+\newtcolorbox{oraled}[2]{colback=violet!4!sfondo,colframe=violet!60!black,
+  title={\sbarre{#1}\ \ #2}}
+
+% ---------- esercizi: la dispensa ha gli esercizi 1-10, qui si continua da 11 ----------
+\newtcolorbox[auto counter,number within=chapter]{eserciziod}[2]{%
+  colback=sfondo,colframe=blue!45!black,
+  title={Esercizio \thetcbcounter\ -- #1\hfill\sbarre{#2}}}
+\makeatletter
+\newcommand{\dallundici}{\setcounter{tcb@cnt@eserciziod}{10}}
+\makeatother
+\newcommand{\partenza}[1]{\lstinputlisting[caption={Codice di partenza: \texttt{\detokenize{#1}}}]{#1}}
+
+% ---------- simulazione della prova di laboratorio ----------
+\newtcolorbox{problema}[3]{colback=sfondo,colframe=teal!60!black,
+  title={Problema #1 -- #2\hfill\normalfont\itshape\small\ifstrequal{#3}{oop}{OOP e template}{strutture dati}}}
+
+% ---------- debug in 60 secondi ----------
+\newtcolorbox[auto counter]{bug}[3]{colback=red!3!sfondo,colframe=red!60!black,
+  title={Bug \thetcbcounter\ -- #2\hfill\sbarre{#1}},
+  before upper={\lstinputlisting[aboveskip=0pt]{#3}}}
+
+\hypersetup{pdftitle={Programmazione 2 - Eserciziario},pdfauthor={Giulio Casella}}
+
+% riga (o righe accettate) dell'errore, nel volume Soluzioni: \riga{10} oppure \riga{9,10}
+\newcommand{\riga}[1]{\textbf{riga #1}}

@@ -24,7 +24,7 @@ PUB = os.path.join(os.path.dirname(QUI), 'Pubblicazione')
 DEST = os.path.join(PUB, 'Allenatore')
 
 DA_COPIARE = [
-    'app.py', 'motore.py', 'crea_app.py', 'crea_app.bat', 'prepara_pubblicazione.py', 'collaudo.py',
+    'app.py', 'motore.py', 'crea_app.py', 'crea_app.bat', 'prepara_pubblicazione.py', 'collaudo.py', 'traccia_memoria.h',
     'web', 'mobile/modello.html', 'mobile/crea_mobile.py', 'risorse/icona.ico', 'risorse/icona.png',
 ]
 ESCLUSI = {'tema-iniziale.js', '__pycache__'}
@@ -50,6 +50,16 @@ def main():
         print('   ' + rel)
     with open(os.path.join(DEST, 'requirements.txt'), 'w', encoding='utf-8') as f:
         f.write('pywebview>=5\npyinstaller\npillow\nsegno\n')
+
+    # l'Eserciziario è UNO solo (niente dati personali): la copia pubblica è identica
+    print('\n== Eserciziario -> Pubblicazione/Eserciziario')
+    origine, dest_es = os.path.join(os.path.dirname(QUI), 'Eserciziario'), os.path.join(PUB, 'Eserciziario')
+    if os.path.isdir(origine):
+        if os.path.isdir(dest_es):
+            shutil.rmtree(dest_es)
+        shutil.copytree(origine, dest_es, ignore=shutil.ignore_patterns(
+            '*.aux', '*.log', '*.out', '*.toc', '*.lol', '*.synctex.gz', '__pycache__', '*.exe'))
+        print('   copiato')
 
     print('\n== Versione per telefono -> Pubblicazione/docs')
     subprocess.run([sys.executable, os.path.join(QUI, 'mobile', 'crea_mobile.py'), '--pubblica',

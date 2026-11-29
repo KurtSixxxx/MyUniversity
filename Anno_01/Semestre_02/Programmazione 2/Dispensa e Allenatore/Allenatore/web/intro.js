@@ -193,7 +193,7 @@ function pioggia(canvas) {
 
 /**
  * Mostra l'intro sopra l'app. dati = {nome, giorni, quiz, orale, esercizi, gpp, versione, musica,
- *   professore, corso, sigla, livello, pet}
+ *   professore, corso, livello, pet}
  * Restituisce una Promise che si risolve quando l'intro è finita (o saltata).
  */
 function avviaIntro(dati) {
@@ -212,10 +212,12 @@ function avviaIntro(dati) {
     const chiudi = (veloce) => {
       if (finito) return; finito = true;
       removeEventListener('keydown', tasto, true); el.removeEventListener('click', clic);
-      musica?.sfuma(veloce ? .6 : 2.6);
+      const coda = musica ? (veloce ? .6 : 2.6) : 0;
+      musica?.sfuma(coda);
       el.classList.add('via');
       setTimeout(() => { rain.ferma(); el.remove(); }, 750);
-      fine();
+      // l'app riparte subito; la sua musica aspetta che la sigla dell'intro sia sfumata del tutto
+      fine({ codaAudio: Math.round(coda * 1000) + 150 });
     };
     let attesa = null;   // se l'audio è bloccato: si aspetta un tasto per partire
     const tasto = ev => {
@@ -245,10 +247,10 @@ function avviaIntro(dati) {
     const log = $i('.intro-log');
     const nome = (dati.nome || 'studente').toUpperCase();
     const righe = [
-      ['dim', `PROG2-OS ${dati.versione || ''} // terminale d'addestramento // nodo ${(dati.sigla || 'UNICT').toUpperCase()}`],
+      ['dim', `PROG2-OS ${dati.versione || ''} // terminale d'addestramento // nodo UNICT`],
       ['', ''],
       ['', '[ BOOT ] verifica memoria heap ...................... ', 'ok', '[ OK ]'],
-      ['', `[ NET  ] collegamento cifrato al nodo ${(dati.sigla || 'UNICT').toUpperCase().slice(0, 8).padEnd(8, ' ')} ... `.padEnd(53, '.') + ' ', 'ok', '[ OK ]'],
+      ['', `[ NET  ] collegamento cifrato al nodo UNICT    ... `.padEnd(53, '.') + ' ', 'ok', '[ OK ]'],
       ['', '[ AUTH ] identificazione agente ..................... ', 'ok', nome],
       ...(dati.professore ? [['', '[ EXAM ] commissione ................................ ', 'att', ('PROF. ' + dati.professore).toUpperCase()]] : []),
       ...(dati.livello ? [['', `[ ${String(dati.pet || 'BIT').toUpperCase().slice(0, 4).padEnd(4, ' ')} ] compagno di studio .......................... `, 'ok', `LIVELLO ${dati.livello}`]] : []),

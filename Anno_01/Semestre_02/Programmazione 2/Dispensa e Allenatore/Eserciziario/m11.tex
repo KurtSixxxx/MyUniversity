@@ -1,0 +1,104 @@
+% =====================================================================
+%  Eserciziario -- Modulo 11: Liste concatenate
+%  (prima parte: il resto dei quiz, dell'orale e gli esercizi 13-20 arrivano nelle prossime sessioni)
+% =====================================================================
+\setcounter{chapter}{10}
+\chapter{Modulo 11 -- Liste Concatenate}
+\dallundici
+
+\section{Quiz con il codice}
+
+\begin{quizc}{2}{Cosa stampa questo programma?}{codice/m11/quiz/q01.cpp}
+  \item \texttt{1 2 3}
+  \item \texttt{3 2 1}
+  \item \texttt{1 1 1}
+  \item Non stampa nulla: \texttt{l} resta \texttt{nullptr}
+\end{quizc}
+
+\begin{quizc}{3}{Dove sta il problema di memoria in \texttt{togliTesta}?}{codice/m11/quiz/q02.cpp}
+  \item Non c'è nessun problema: la funzione è corretta
+  \item Il vecchio nodo di testa non viene mai liberato: è un memory leak
+  \item \texttt{testa} diventa un dangling pointer
+  \item Non compila: un \texttt{Nodo*\&} non si può riassegnare
+\end{quizc}
+
+\begin{quizc}{3}{Cosa stampa questo programma?}{codice/m11/quiz/q03.cpp}
+  \item \texttt{7}
+  \item \texttt{5}
+  \item \texttt{-1}
+  \item Va in crash
+\end{quizc}
+
+\begin{quizc}{2}{Qual è la complessità di \texttt{coppieUguali} su una lista di $n$ nodi?}{codice/m11/quiz/q04.cpp}
+  \item $O(n)$
+  \item $O(n \log n)$
+  \item $O(n^2)$
+  \item $O(1)$
+\end{quizc}
+
+\begin{quizc}{2}{Il programma va in segmentation fault. Perché?}{codice/m11/quiz/q05.cpp}
+  \item \texttt{p->succ} viene letto con \texttt{p} uguale a \texttt{nullptr}: la lista è vuota
+  \item Il ciclo \texttt{while} non termina mai
+  \item \texttt{return p->val} legge un nodo già liberato
+  \item \texttt{cout} non può stampare il risultato di una funzione
+\end{quizc}
+
+\begin{soluzione}[: risposte commentate]
+\begin{enumerate}[label=\textbf{\arabic*.}]
+  \item \textbf{B}. Ogni nodo nuovo va \emph{in testa}: l'ultimo inserito (3) è il primo stampato.
+  \item \textbf{B}. Si sposta \texttt{testa} sul secondo nodo, ma il primo resta allocato e nessuno ne ha più l'indirizzo. Prima si salva: \texttt{Nodo* via = testa; testa = testa->succ; delete via;}
+  \item \textbf{C}. \texttt{testa} è passato per valore: la funzione cambia una copia, \texttt{l} resta \texttt{nullptr}. Serve \texttt{Nodo*\& testa}. (E i due nodi creati sono persi.)
+  \item \textbf{C}. Per ogni nodo si scorrono tutti i successivi: $(n-1) + (n-2) + \dots + 1 = \frac{n(n-1)}{2}$ confronti.
+  \item \textbf{A}. Con la lista vuota \texttt{p} vale \texttt{nullptr} e già la prima condizione del \texttt{while} lo dereferenzia. Serve \texttt{if (!testa)} prima del ciclo.
+\end{enumerate}
+\end{soluzione}
+
+\section{Domande d'orale}
+
+\begin{oraled}{2}{Perché una funzione che inserisce in testa deve ricevere \texttt{Nodo*\&}?}
+Perché deve cambiare \emph{il puntatore alla testa del chiamante}, non solo il nodo. Se riceve
+\texttt{Nodo* testa} riceve una copia dell'indirizzo: assegnarle il nodo nuovo cambia la copia,
+e quando la funzione termina il chiamante ha ancora la testa di prima (e il nodo nuovo è perso,
+un memory leak). Con \texttt{Nodo*\& testa} il parametro è un altro nome della variabile del
+chiamante; in alternativa si passa \texttt{Nodo** testa} e si scrive \texttt{*testa = nuovo}.
+Dentro una classe \texttt{Lista} il problema non c'è, perché \texttt{testa} è un attributo.
+\par\smallskip\noindent\textbf{Punti chiave da dire:}
+\begin{itemize}
+  \item passaggio per valore: si copia l'indirizzo, non la variabile;
+  \item \texttt{Nodo*\&} oppure \texttt{Nodo**};
+  \item senza, nodo perso = memory leak.
+\end{itemize}
+\end{oraled}
+
+\begin{oraled}{3}{Come si inverte in loco una lista semplice?}
+Con tre puntatori: \texttt{prec} (all'inizio \texttt{nullptr}), \texttt{p} (la testa) e
+\texttt{dopo}. A ogni passo si \emph{salva prima} il successivo (\texttt{dopo = p->succ}),
+poi si gira la freccia (\texttt{p->succ = prec}) e si avanza di uno
+(\texttt{prec = p; p = dopo}). Alla fine \texttt{prec} è la nuova testa. Ogni nodo si visita una
+volta: tempo $O(n)$, memoria aggiuntiva $O(1)$ perché non si crea nessun nodo.
+L'errore classico è girare la freccia prima di aver salvato il successivo: il resto della lista va perso.
+\par\smallskip\noindent\textbf{Punti chiave da dire:}
+\begin{itemize}
+  \item tre puntatori: \texttt{prec}, \texttt{p}, \texttt{dopo};
+  \item prima si salva \texttt{p->succ}, poi lo si cambia;
+  \item $O(n)$ in tempo, $O(1)$ in spazio; la nuova testa è \texttt{prec}.
+\end{itemize}
+\end{oraled}
+
+\section{Esercizi al PC}
+
+\begin{eserciziod}{Fondere due liste ordinate}{2}
+Scrivi \texttt{Nodo* fondi(Nodo* a, Nodo* b)} che riceve due liste ordinate in modo crescente e
+restituisce la testa di un'unica lista ordinata, \textbf{riusando i nodi} (niente \texttt{new}: si
+cambiano solo i \texttt{succ}). A parità di valore viene prima il nodo di \texttt{a}.
+Una delle due (o entrambe) può essere vuota. Complessità richiesta: $O(n+m)$.
+\partenza{codice/m11/start/es11.cpp}
+\end{eserciziod}
+
+\begin{eserciziod}{Dividere una lista a metà}{3}
+Scrivi \texttt{void dividi(Nodo* l, Nodo*\& prima, Nodo*\& seconda)} che stacca la lista in due:
+\texttt{prima} deve avere i primi $\lceil n/2 \rceil$ nodi, \texttt{seconda} il resto. Una sola
+passata, nessun nodo nuovo: usa due puntatori, uno che avanza di un nodo e uno di due.
+(È il primo passo del merge sort sulle liste.)
+\partenza{codice/m11/start/es12.cpp}
+\end{eserciziod}

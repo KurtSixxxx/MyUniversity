@@ -52,17 +52,27 @@ const ic = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="no
 const S = {
   cat: null, prog: null, imp: null, gpp: null, versione: '', cartellaDati: '',
   vista: null, moduli: [], quizPer: {}, esPer: {},
-  q: { fase: 'scelta', modo: 'allenamento', moduli: null, num: 10 },
-  o: { filtro: 'tutti', corrente: null, mostrata: false, timer: null },
+  q: { fase: 'scelta', modo: 'allenamento', moduli: null, num: 10, livelli: new Set([1, 2, 3]) },
+  o: { filtro: 'tutti', corrente: null, mostrata: false, timer: null, livelli: new Set([1, 2, 3]) },
+  lab: { fase: 'scelta', n: 2, minuti: 120 },
   c: { id: null, filtro: 'tutti', cerca: '', aperti: new Set(), sporco: false, ultimo: null,
        scheda: 'output', crono: { inizio: null, acc: 0, id: null }, tracciaAperta: false, costruito: false, inCorso: false },
 };
-const VISTE = [['oggi', 'Oggi'], ['quiz', 'Quiz'], ['orale', 'Orale'], ['codice', 'Codice'], ['bit', 'Bit']];
+/* ripasso a intervalli (ripasso.js): una domanda sbagliata «raffredda» per qualche risposta */
+const RAFF_QUIZ = new Ripasso.Raffreddamento(), RAFF_ORALE = new Ripasso.Raffreddamento(4);
+const VISTE = [['oggi', 'Oggi'], ['quiz', 'Quiz'], ['orale', 'Orale'], ['codice', 'Codice'], ['bit', 'Bit'], ['dispensa', 'Dispensa']];
+ICONE.dispensa = ICONE.libro;
 const nomePet = () => (S.imp?.nome_pet || '').trim() || 'Bit';
 /* come si installa il compilatore, a seconda del sistema */
 const comeInstallareGpp = () => S.mac
-  ? 'apri il Terminale, scrivi <code>xcode-select --install</code> e conferma, poi riavvia l\'app.'
-  : 'installa MSYS2/MinGW, aggiungi la cartella di g++ al PATH e riavvia l\'app.';
+  ? 'apri il Terminale, scrivi <code>xcode-select --install</code> e conferma, poi premi «Verifica di nuovo».'
+  : S.sistema === 'linux' ? 'installalo (<code>sudo apt install g++</code> o simile), poi premi «Verifica di nuovo».'
+  : 'installa MSYS2 (msys2.org) e nel suo terminale scrivi <code>pacman -S mingw-w64-ucrt-x86_64-gcc</code>, poi premi «Verifica di nuovo». '
+    + 'Lo cerco da solo in C:\\msys64, C:\\MinGW, Code::Blocks e Dev-C++: non serve toccare il PATH.';
+/* banner guidato quando g++ manca: istruzioni + «Verifica di nuovo» + «Indica g++…» */
+const bannerGpp = () => `<div class="banner" id="banner-gpp">${ic('attenzione')}<div><b>Non trovo il compilatore g++.</b> Per compilare ed eseguire, ${comeInstallareGpp()}
+  <div class="azioni"><button class="btn primario piccolo" data-azione="verifica-gpp">${ic('ricomincia')}Verifica di nuovo</button>
+  <button class="btn secondario piccolo" data-azione="scegli-gpp">${ic('cartella')}Indica g++…</button></div></div></div>`;
 const CORTI = { 0: 'Simulazione', 1: 'OOP', 2: 'C++ base', 3: 'Puntatori', 4: 'Classi', 5: 'Template', 6: 'Complessità',
   7: 'Ordinamento', 8: 'Ricorsione', 9: 'Ereditarietà', 10: 'Operatori', 11: 'Liste', 12: 'Pile e code', 13: 'Alberi', 14: 'Grafi' };
 const ETICHETTE_TIPO = { es: '', lab: 'Laboratorio a step', pattern: 'Pattern a memoria', esame: 'Simulazione d\'esame' };
@@ -83,7 +93,9 @@ async function avvia() {
   applicaPannelli();
   applicaTema();
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applicaTema);
+  const conIntro = S.imp.intro !== false && !!S.imp.configurato && typeof avviaIntro === 'function';
   S.lettore = new Musica.Lettore({
+    bloccato: conIntro,   // nessun suono finché l'intro non è finita o saltata
     imp: () => S.imp, salva: p => salvaImp(p), dock: $('#musica-dock'), mini: () => [$('#musica-mini')],
     accediSpotify: () => accediSpotify(), avviso: t => avviso(t),
     // YouTube nella finestra di YouTube Music (comandata da app.py): suonano anche i video non incorporabili
@@ -98,19 +110,23 @@ async function avvia() {
     stato: () => Gioco.pet(S.gioco || statoGioco(), nomePet()), vestito: vestitoBit,
     contesto: () => S.vista, attivo: () => S.imp.compagno !== false && !!S.imp.configurato,
     // nella vista Bit c'è già quello grande; nella simulazione d'esame Bit si fa da parte, come in aula
-    visibile: () => S.vista !== 'bit' && !(S.vista === 'quiz' && S.q.fase === 'sessione' && S.q.esame && !S.q.finito),
+    // in laboratorio niente Bit né suggerimenti: come all'esame
+    visibile: () => S.vista !== 'bit' && S.vista !== 'dispensa' && S.vista !== 'laboratorio' && !(S.vista === 'quiz' && S.q.fase === 'sessione' && S.q.esame && !S.q.finito),
     lato: 84, osserva: $('#contenuto'), suono: t => S.lettore?.effetto(t),
   });
   S.armadioPrima = new Set(Gioco.armadio(S.gioco, S.prog, S.imp).sbloccati);
   aggiornaMini();
-  setInterval(() => { aggiornaMini(); disegnaPetMini(); }, 60000);
+  setInterval(() => { aggiornaMini(); disegnaPetMini(); disegnaTmux(); }, 60000);
   $('#app').hidden = false;
-  const intro = S.imp.intro !== false && S.imp.configurato ? mostraIntro() : Promise.resolve();   // l'intro copre l'app mentre questa si disegna sotto
+  const intro = conIntro ? mostraIntro() : Promise.resolve();   // l'intro copre l'app mentre questa si disegna sotto
   $('#avvio').classList.add('via');
   setTimeout(() => $('#avvio')?.remove(), 500);
   vai(S.imp.vista && S.imp.vista !== 'codice' ? S.imp.vista : 'oggi');
   if (S.cat.avvisi?.length) console.warn(S.cat.avvisi);
-  intro.then(() => {
+  intro.then(async esito => {
+    // la musica dell'app parte solo a sigla dell'intro sfumata (niente sovrapposizioni)
+    if (esito?.codaAudio) await new Promise(r => setTimeout(r, esito.codaAudio));
+    S.lettore.sblocca();
     if (!S.imp.configurato) return benvenuto();
     if (S.imp.musica_auto !== false && S.lettore.sorgente === 'colonna') S.lettore.play();
     if (giorniAllEsame() === 0) giornoEsame();          // il giorno dell'esame: prima di tutto, la calma
@@ -130,16 +146,19 @@ function mostraIntro() {
   return avviaIntro({
     nome: S.imp.nome, giorni: giorniAllEsame() ?? -1, quiz: S.cat.quiz.length, orale: S.cat.orale.length,
     esercizi: S.cat.esercizi.length, gpp: !!S.gpp, versione: 'v' + S.versione, musica: S.imp.musica !== false,
-    professore: (S.imp.professore || '').trim(), sigla: (S.imp.sigla || '').trim() || 'UNICT',
+    professore: (S.imp.professore || '').trim(),
     livello: S.gioco?.livello, pet: nomePet(),
   });
 }
 
 function caricaDati(d) {
   S.imp = d.impostazioni; S.gpp = d.gpp; S.versione = d.versione; S.cartellaDati = d.cartella_dati;
-  S.mac = d.sistema === 'mac';
-  document.documentElement.dataset.sistema = S.mac ? 'mac' : 'windows';
+  S.mac = d.sistema === 'mac'; S.sistema = d.sistema || 'windows';
+  S.tempoEsecuzione = d.tempo_esecuzione || 4;
+  document.documentElement.dataset.sistema = S.sistema;
   S.prog = Gioco.pulisci(d.progressi);
+  // voci di prima del ripasso adattivo: convertite una volta, sparse sui prossimi giorni
+  if (Ripasso.migra(S.prog)) setTimeout(() => salvaProgressi(), 0);
   for (const k of ['quiz', 'orale', 'esercizi']) S.prog[k] = S.prog[k] || {};
   S.prog.simulazioni = S.prog.simulazioni || [];
   if (d.errore || !d.catalogo) { erroreAvvio(d.errore || 'Contenuti non trovati.', true); return false; }
@@ -164,7 +183,7 @@ function erroreAvvio(msg, conScelta) {
 
 /* ---------------------------------------------------------------- utilità */
 let _tSalva;
-function salvaProgressi() { clearTimeout(_tSalva); _tSalva = setTimeout(() => api().salva_progressi(S.prog), 250); aggiornaGioco(); }
+function salvaProgressi() { clearTimeout(_tSalva); _tSalva = setTimeout(() => api().salva_progressi(S.prog), 250); aggiornaGioco(); disegnaTmux(); }
 function salvaImp(parz) { Object.assign(S.imp, parz); api().salva_impostazioni(parz); }
 const oggiISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const maiuscola = t => t.charAt(0).toUpperCase() + t.slice(1);
@@ -194,19 +213,35 @@ const linkTelefono = () => (window.CONFIG?.linkTelefono || '').trim();
 /* la regola di unione (per ogni voce vince la più recente) è in gioco.js, uguale sul telefono */
 const unisciProgressi = (a, b) => Gioco.unisci(a, b);
 /* il profilo viaggia con i progressi, così il telefono si personalizza da solo */
-const CAMPI_PROFILO = ['nome', 'data_esame', 'professore', 'corso', 'sigla', 'accento', 'nome_pet', 'obiettivo_xp', 'armadio'];
-function codiceProgressi() {
+const CAMPI_PROFILO = ['nome', 'data_esame', 'professore', 'corso', 'accento', 'nome_pet', 'obiettivo_xp', 'armadio'];
+function datiProgressi() {
   const profilo = Object.fromEntries(CAMPI_PROFILO.filter(k => S.imp[k] !== undefined && S.imp[k] !== '').map(k => [k, S.imp[k]]));
   const prog = { ...S.prog, data_esame: S.imp.data_esame };
-  return 'P2:' + btoa(unescape(encodeURIComponent(JSON.stringify({ v: 1, prog, profilo }))));
+  return { v: 2, prog, profilo };
 }
-function leggiCodiceProgressi(c) {
-  c = (c || '').trim().replace(/\s+/g, '');
-  if (!c.startsWith('P2:')) throw new Error('Il codice deve iniziare con P2:');
-  let o;
-  try { o = JSON.parse(decodeURIComponent(escape(atob(c.slice(3))))); } catch (e) { throw new Error('Codice incompleto: ricopialo per intero'); }
-  if (!o || !o.prog) throw new Error('Codice non valido');
-  return { prog: Gioco.pulisci(o.prog), profilo: Gioco.pulisciProfilo(o.profilo) };
+const codiceProgressi = () => Sincro.codifica(datiProgressi());
+/* tutto ciò che arriva da fuori passa da Gioco.pulisci (un XSS qui = codice eseguito sul PC) */
+const pulisciDati = o => ({ prog: Gioco.pulisci(o.prog), profilo: Gioco.pulisciProfilo(o.profilo) });
+const leggiCodiceProgressi = async c => pulisciDati(await Sincro.decodifica(c));
+/* unione (mai sovrascrittura): per ogni voce vince il tentativo più recente */
+function unisciDaFuori({ prog: remoto, profilo }, messaggio) {
+  delete remoto.data_esame;
+  S.prog = unisciProgressi(S.prog, remoto);
+  Ripasso.migra(S.prog);   // un codice di una versione vecchia porta voci da convertire
+  // il profilo dell'altro dispositivo riempie solo i campi ancora vuoti sul PC
+  const vuoti = Object.fromEntries(Object.entries(profilo).filter(([k, v]) => CAMPI_PROFILO.includes(k) && v && !S.imp[k]));
+  if (Object.keys(vuoti).length) { salvaImp(vuoti); applicaTema(); disegnaMenu(); aggiornaMini(); }
+  salvaProgressi();
+  avviso(messaggio, 'ok');
+  if (S.vista === 'codice') disegnaLista(); else if (S.vista !== 'quiz') RENDER[S.vista]();
+}
+/* dopo «Verifica di nuovo» / «Indica g++…»: via i banner, impostazioni ridisegnate */
+function aggiornaDopoGpp() {
+  const f = $('#foglio');
+  if (f && !f.hidden && $('#imp-codice')) apriImpostazioni();
+  if (!S.gpp) return;
+  $$('#banner-gpp').forEach(b => { if (!b.closest('#foglio')) b.remove(); });
+  if (S.c?.ultimo?.senza_compilatore) { S.c.ultimo = null; disegnaConsole(); }
 }
 
 /* ---------------------------------------------------------------- tema */
@@ -217,13 +252,14 @@ function temaScuro() {
 function applicaTema() {
   const scuro = temaScuro(), terminale = S.imp?.tema === 'hacker';
   document.documentElement.dataset.tema = terminale ? 'hacker' : scuro ? 'scuro' : 'chiaro';
-  Gioco.applicaAccento(S.imp?.accento || Gioco.COLORI[0][0], terminale);
+  Gioco.applicaAccento(S.imp?.accento || Gioco.COLORI[0][0], terminale, document.documentElement, scuro);
   S.bit?.aggiorna();
   try { api().barra_titolo(scuro, scuro ? '#000000' : '#F5F5F7'); } catch (e) { /* non su Windows */ }
 }
 
 /* ---------------------------------------------------------------- navigazione */
-const RENDER = { oggi: renderOggi, quiz: renderQuiz, orale: renderOrale, codice: renderCodice, bit: renderBit };
+const RENDER = { oggi: renderOggi, quiz: renderQuiz, orale: renderOrale, codice: renderCodice, bit: renderBit, dispensa: renderDispensa,
+  laboratorio: renderLaboratorio };
 function vai(v) {
   if (S.vista === 'codice' && v !== 'codice') salvaCodice();
   if (S.vista === 'orale' && v !== 'orale') fermaTimerOrale();
@@ -236,6 +272,413 @@ function vai(v) {
   if (v !== 'codice') $('#contenuto').scrollTop = 0;
   salvaImp({ vista: v });
   S.bit?.cambiaVista();
+  if (v !== 'bit') { S.fermaPioggia?.(); S.fermaPioggia = null; }
+  disegnaTmux();
+}
+
+/* =====================================================================
+   DISPENSA (PDF)
+   Il PDF arriva da app.py in base64 e diventa un blob: il visualizzatore integrato di
+   WebView2/WebKit ha già ricerca nel testo (Ctrl+F), zoom e segnalibri. A sinistra
+   l'indice dei capitoli (dai segnalibri del PDF), filtrabile.
+   ===================================================================== */
+S.pdf = { url: null, variante: null, pagina: 1, cerca: '', aperti: new Set() };
+const variantePdf = () => (S.imp.pdf_variante || (temaScuro() ? 'dark' : 'light'));
+async function caricaPdf() {
+  const v = variantePdf();
+  if (S.pdf.url && S.pdf.variante === v) return true;
+  const r = await api().pdf_dispensa(v);
+  if (!r || r.errore) { S.pdf.errore = r?.errore || 'errore'; return false; }
+  const bin = atob(r.dati), b = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+  if (S.pdf.url) URL.revokeObjectURL(S.pdf.url);
+  S.pdf.url = URL.createObjectURL(new Blob([b], { type: 'application/pdf' }));
+  S.pdf.variante = v; S.pdf.errore = null;
+  return true;
+}
+const pulisciTitolo = t => String(t).replace(/\s*[\u2013\u2014\ufffd]\s*/, ' — ');
+function indicePdf() {
+  const ind = S.cat.pdf?.indice || [], q = S.pdf.cerca.trim().toLowerCase();
+  const capitoli = [];
+  for (const [liv, titolo, pagina] of ind) {
+    if (liv === 1 || !capitoli.length) capitoli.push({ titolo: pulisciTitolo(titolo), pagina, sezioni: [] });
+    else capitoli.at(-1).sezioni.push({ titolo: pulisciTitolo(titolo), pagina });
+  }
+  return capitoli.map((c, i) => {
+    const sez = q ? c.sezioni.filter(s => (c.titolo + ' ' + s.titolo).toLowerCase().includes(q)) : c.sezioni;
+    if (q && !sez.length && !c.titolo.toLowerCase().includes(q)) return '';
+    const aperto = q || S.pdf.aperti.has(i);
+    return `<div class="pdf-capitolo ${aperto ? 'aperto' : ''}">
+      <div class="pdf-cap-riga"><button class="pdf-freccia" data-azione="pdf-apri-cap" data-i="${i}" aria-label="Sezioni">${ic('avanti', 'freccia')}</button>
+        <button class="pdf-voce cap" data-azione="pdf-pagina" data-p="${c.pagina}">${esc(c.titolo)}<span>p. ${c.pagina}</span></button></div>
+      ${aperto ? `<div class="pdf-sezioni">${sez.map(s => `<button class="pdf-voce" data-azione="pdf-pagina" data-p="${s.pagina}">${esc(s.titolo)}<span>p. ${s.pagina}</span></button>`).join('')}</div>` : ''}</div>`;
+  }).join('') || '<p class="secondario piccola">Nessun capitolo con queste parole. Per cercare nel testo usa Ctrl+F dentro il PDF.</p>';
+}
+function mostraPagina(p) {
+  S.pdf.pagina = +p || 1;
+  const box = $('#pdf-box'); if (!box || !S.pdf.url) return;
+  if (navigator.pdfViewerEnabled === false) {   // visualizzatore PDF integrato spento (criteri aziendali…)
+    box.innerHTML = `<div class="console-attesa">${ic('libro')}<span>Il visualizzatore PDF integrato non è disponibile.
+      <br><button class="btn primario piccolo" style="margin-top:12px" data-azione="pdf-esterno">Apri nel lettore PDF del sistema</button></span></div>`;
+    return;
+  }
+  // un iframe nuovo: cambiare solo il #page di un blob già aperto non sposta il visualizzatore
+  box.innerHTML = `<iframe class="pdf-frame" title="Dispensa in PDF" src="${S.pdf.url}#page=${S.pdf.pagina}&view=FitH"></iframe>`;
+}
+async function renderDispensa() {
+  const el = $('#v-dispensa'), varianti = S.cat.pdf?.varianti || [];
+  el.innerHTML = `<div class="pdf-layout">
+    <aside class="pdf-indice">
+      <div class="elenco-testa"><h2>Dispensa</h2></div>
+      <label class="cerca">${ic('cerca')}<input id="pdf-cerca" placeholder="Cerca un capitolo o una sezione" value="${esc(S.pdf.cerca)}"></label>
+      <div class="pdf-azioni">${varianti.length > 1 ? `<div class="segmentato piccolo" id="pdf-variante">
+        <button data-v="light" class="${variantePdf() === 'light' ? 'attivo' : ''}">Chiara</button><button data-v="dark" class="${variantePdf() === 'dark' ? 'attivo' : ''}">Scura</button></div>` : ''}
+        ${varianti.length ? `<button class="btn secondario piccolo" data-azione="pdf-esterno" title="Apri nel lettore PDF del sistema">${ic('cartella')}Apri fuori</button>` : ''}</div>
+      <div class="pdf-strumenti"><button class="btn secondario piccolo" data-azione="ripasso-stampa" title="I tuoi errori più frequenti, l'orale da sistemare e i tuoi appunti, pronti da stampare">${ic('salva')}Ripasso pre-appello (PDF)</button>
+        <button class="btn ${S.pdf.appunti ? 'primario' : 'secondario'} piccolo" data-azione="appunti-apri">${ic('libro')}${S.pdf.appunti ? 'Torna all’indice' : 'I tuoi appunti'}</button></div>
+      ${S.pdf.appunti ? '<div class="pdf-voci" id="appunti-box"></div>' : `<div class="pdf-voci" id="pdf-voci">${indicePdf()}</div>`}
+      <p class="secondario piccola pdf-nota">Dentro il PDF: <kbd>Ctrl</kbd> <kbd>F</kbd> cerca nel testo, la barra in alto ha zoom e segnalibri.</p>
+    </aside>
+    <div class="pdf-box" id="pdf-box"><div class="console-attesa"><span class="rotella grande"></span><span>Apro la dispensa…</span></div></div>
+  </div>`;
+  $('#pdf-cerca').addEventListener('input', ev => { S.pdf.cerca = ev.target.value; if (S.pdf.appunti) { S.pdf.appunti = false; return renderDispensa(); } $('#pdf-voci').innerHTML = indicePdf(); });
+  if (S.pdf.appunti) montaAppunti();
+  $('#pdf-variante')?.addEventListener('click', ev => { const b = ev.target.closest('button'); if (!b) return;
+    salvaImp({ pdf_variante: b.dataset.v }); renderDispensa(); });
+  if (!varianti.length) {
+    const link = (window.CONFIG?.linkPdf || '').trim();
+    $('#pdf-box').innerHTML = `<div class="console-attesa">${ic('libro')}<span>${S.cat.fonte === 'copia'
+      ? 'Questa copia dell\'app non ha la cartella della dispensa accanto, quindi non ho il PDF da mostrare.' : 'Nella cartella della dispensa non trovo dispensa-light.pdf o dispensa-dark.pdf.'}
+      ${link ? `<br><button class="btn primario piccolo" style="margin-top:12px" data-azione="pdf-online">Apri la dispensa online</button>` : ''}
+      <br><button class="btn secondario piccolo" style="margin-top:8px" data-azione="scegli-dispensa">Scegli la cartella della dispensa…</button></span></div>`;
+    return;
+  }
+  if (await caricaPdf()) mostraPagina(S.pdf.pagina);
+  else $('#pdf-box').innerHTML = `<div class="console-attesa">${ic('attenzione')}<span>Non riesco ad aprire il PDF (${esc(S.pdf.errore)}).</span></div>`;
+}
+
+
+/* =====================================================================
+   STRUMENTI (strumenti.js, condivisi col telefono): difficoltà, debug,
+   memoria, Stack & Heap, appunti, ripasso, simulazione di laboratorio
+   ===================================================================== */
+function alternaLivello(insieme, l) {
+  if (insieme.has(l) && insieme.size > 1) insieme.delete(l); else insieme.add(l);
+}
+
+/* ---- Debug in 60 secondi (nella vista Quiz) ---- */
+function registraDebug(id, ok, secondi) {
+  S.prog.debug = S.prog.debug || {};
+  const s = S.prog.debug[id] || (S.prog.debug[id] = { g: 0, s: 0 });
+  if (ok && secondi >= 0) s.t = Math.min(s.t || 999, secondi);   // il tempo migliore (traguardo «Riflessi da debugger»)
+  s[ok ? 'g' : 's'] = (s[ok ? 'g' : 's'] || 0) + 1;
+  Ripasso.aggiorna(s, ok ? 2 : 0, 'quiz');
+  s.ultima = ok; s.data = oggiISO();
+  Gioco.registra(S.prog, 'p');
+  S.bit?.reagisci(ok ? 'giusta' : 'sbagliata');
+  salvaProgressi();
+}
+function renderDebug(el) {
+  el.innerHTML = `<header class="testata riga"><div><div class="sopratitolo">Prova scritta · allenamento</div><h1>Debug in 60 secondi</h1>
+      <p class="sottotitolo">Ogni programma ha un solo errore, di quelli che all'esame costano caro. Tocca la riga sbagliata.</p></div>
+    <div class="testata-destra"><button class="btn secondario" data-azione="debug-esci">${ic('sinistra')}Quiz</button></div></header>
+    <div class="debug-palco"><div id="debug-box"></div><div class="bit-posto" data-posto="orale" data-layout="colonna" data-lato="110" data-sguardo="sx"></div></div>`;
+  S.debug?.distruggi();
+  S.debug = new Strumenti.SfidaDebug({ el: $('#debug-box'), sfide: S.cat.debug || [], stato: id => (S.prog.debug || {})[id],
+    registra: registraDebug, colora: t => cpp(t), suono: t => S.lettore?.effetto(t) });
+}
+
+/* ---- Controlla memoria (console del Codice) ---- */
+async function controllaMemoria() {
+  if (!S.c.id || !S.c.editor) return;
+  S.c.scheda = 'memoria'; segnaSchede();
+  $('#console-corpo').innerHTML = `<div class="console-attesa"><span class="rotella grande"></span><span>Compilo con il controllo di new e delete${S.mac || S.sistema === 'linux' ? ' (e AddressSanitizer)' : ''}…</span></div>`;
+  let r;
+  try { r = await api().controlla_memoria(S.c.id, S.c.editor.valore, S.c.input || ''); }
+  catch (err) { r = { compilato: false, diagnostica: [], messaggi: String(err) }; }
+  S.c.memoria = r;
+  if (r.compilato && r.bilancio) {
+    const pulito = !r.bilancio.persi_blocchi && !(r.errori || []).length;
+    if (pulito) { Gioco.registra(S.prog, 'm'); salvaProgressi(); }   // traguardo «Memoria di ferro»
+    S.bit?.reagisci(pulito ? 'memoriaOk' : 'memoriaPersa');
+  } else if (r.compilato === false) S.bit?.reagisci(Gioco.reazioneCompilazione(r) || 'compilaErrore');
+  if (r.compilato) S.c.editor.segnaErrori((r.errori || []).map(x => ({ riga: x.riga, colonna: 1, tipo: 'errore', testo: x.testo }))
+    .concat((r.perdite || []).map(p => ({ riga: p.riga, colonna: 1, tipo: 'avviso', testo: `memoria persa: ${p.byte} byte (${plur(p.blocchi, 'blocco', 'blocchi')}) allocati qui` }))));
+  disegnaMemoria();
+}
+function disegnaMemoria() {
+  const corpo = $('#console-corpo'), stato = $('#console-stato'), r = S.c.memoria;
+  if (!r) {
+    stato.innerHTML = '';
+    corpo.innerHTML = `<div class="console-attesa">${ic('bersaglio')}<span>Premi <b>Controlla memoria</b>: il programma viene compilato con un controllo di ogni <code>new</code> e <code>delete</code>
+      e alla fine vedi il bilancio esatto: blocchi persi (con la riga dove sono stati allocati), doppi <code>delete</code>, <code>new[]</code> liberati senza quadre, scritture oltre la fine o dopo il <code>delete</code>.</span></div>`;
+    return;
+  }
+  if (!r.compilato) {
+    stato.innerHTML = `<span class="pill no">${ic('x')}Non compila</span>`;
+    corpo.innerHTML = r.senza_compilatore ? bannerGpp() : `<pre class="uscita">${esc(r.messaggi || '')}</pre>`;
+    return;
+  }
+  const b = r.bilancio, pulito = b && !b.persi_blocchi && !(r.errori || []).length;
+  stato.innerHTML = `<span class="pill ${pulito ? 'ok' : 'no'}">${pulito ? ic('check') + 'Memoria in ordine' : ic('attenzione') + 'Problemi di memoria'}</span>`;
+  corpo.innerHTML = `
+    ${r.nota ? `<div class="banner errore">${ic('attenzione')}<span>${esc(r.nota)}</span></div>` : ''}
+    ${b ? `<div class="mem-bilancio">
+      <div><b>${b.allocazioni}</b><span>new eseguiti</span></div><div><b>${b.liberazioni}</b><span>delete eseguiti</span></div>
+      <div class="${b.persi_blocchi ? 'male' : 'bene'}"><b>${b.persi_byte}</b><span>byte persi (${plur(b.persi_blocchi, 'blocco', 'blocchi')})</span></div>
+      <div><b>${b.picco}</b><span>byte al massimo in uso</span></div></div>` : ''}
+    ${(r.errori || []).map(x => `<button class="diag errore" data-azione="vai-riga" data-r="${x.riga}"><span class="diag-riga">Riga ${x.riga}</span><span class="diag-testo">${esc(x.testo)} (blocco allocato a questa riga)</span>${ic('avanti')}</button>`).join('')}
+    ${(r.perdite || []).map(p => `<button class="diag avviso" data-azione="vai-riga" data-r="${p.riga}"><span class="diag-riga">Riga ${p.riga}</span><span class="diag-testo">${p.byte} byte mai liberati: ${plur(p.blocchi, 'blocco allocato', 'blocchi allocati')} qui con new${p.array ? '[]' : ''}. Manca un delete${p.array ? '[]' : ''} (distruttore? Regola dei Tre?)</span>${ic('avanti')}</button>`).join('')}
+    ${pulito ? `<div class="suggerimento">${ic('check')} Ogni <code>new</code> ha il suo <code>delete</code>: nessuna perdita, nessun errore.</div>` : ''}
+    ${r.asan ? `<details open><summary>AddressSanitizer</summary><pre class="uscita rosso">${esc(r.asan)}</pre></details>` : ''}
+    <details><summary>Output del programma</summary><pre class="uscita">${r.stdout ? esc(r.stdout) : '(nessun output)'}</pre></details>
+    <p class="secondario piccola">Controllati solo i <code>new</code> scritti nel tuo codice (non quelli interni di <code>string</code> e <code>iostream</code>). L'input usato è quello della scheda Input.</p>`;
+}
+
+/* ---- Stack & Heap ---- */
+function apriVisualizzatore() {
+  apriFoglio(`<div class="foglio-testa riga"><h3 style="margin:0">Stack &amp; Heap</h3><span class="spazio"></span>
+      <button class="btn icona piccolo secondario" data-azione="chiudi-foglio" aria-label="Chiudi">${ic('x')}</button></div>
+    <p class="secondario" style="margin:4px 0 12px">Scegli la struttura, scrivi un valore e un'operazione: segui passo per passo dove finiscono i nodi (heap) e cosa contengono i puntatori (stack).</p>
+    <div id="viz-box" style="overflow:auto;flex:1"></div>`, 'largo');
+  new Strumenti.Visualizzatore($('#viz-box'));
+}
+
+/* ---- Appunti e ripasso pre-appello (scheda Dispensa) ---- */
+function montaAppunti() {
+  const box = $('#appunti-box'); if (!box) return;
+  new Strumenti.Appunti({ el: box, moduli: [[0, 'Generale'], ...S.moduli.filter(m => m > 0).map(m => [m, titoloModulo(m)])],
+    leggi: () => S.imp.appunti || {}, salva: a => salvaImp({ appunti: a }), modulo: S.imp.ultimo_modulo_appunti || 0 });
+}
+function stampaRipasso() {
+  Strumenti.stampaRipasso({ cat: S.cat, prog: S.prog, appunti: S.imp.appunti || {}, nome: S.imp.nome, data_esame: S.imp.data_esame,
+    moduloTitolo: titoloModulo });
+  avviso('Nella finestra di stampa scegli «Salva come PDF» (o «Microsoft Print to PDF»)');
+}
+
+/* ---- Simulazione della prova di laboratorio ---- */
+const fmtMin = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+function estraiProblemi(n) {
+  const tutti = S.cat.problemi || [], mix = a => a.map(x => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map(x => x[1]);
+  const oop = mix(tutti.filter(p => p.categoria === 'oop')), str = mix(tutti.filter(p => p.categoria !== 'oop'));
+  const scelti = [...oop.slice(0, 1), ...str.slice(0, n - 1)];
+  for (const p of mix(tutti)) if (scelti.length < n && !scelti.includes(p)) scelti.push(p);
+  return scelti.slice(0, n);
+}
+function renderLaboratorio() {
+  const el = $('#v-laboratorio'), L = S.lab;
+  if (L.fase === 'prova') return renderLabProva(el);
+  if (L.fase === 'esito') return renderLabEsito(el);
+  const storico = (S.prog.laboratori || []).slice(-6).reverse();
+  el.innerHTML = `<div class="lab-scelta">
+    <header class="testata"><div class="sopratitolo">Prova pratica</div><h1>Simulazione di laboratorio</h1>
+      <p class="sottotitolo">Come in aula: ${L.n} problemi, cronometro vero, niente soluzioni né suggerimenti. Alla consegna il tuo programma
+      viene eseguito su più test nascosti (non solo sull'esempio) e ricevi un voto in trentesimi.</p></header>
+    <div class="card blocco"><div class="etichetta-campo">Problemi</div>
+      <div class="segmentato">${[2, 3].map(n => `<button class="${L.n === n ? 'attivo' : ''}" data-azione="lab-n" data-n="${n}">${n} problemi</button>`).join('')}</div>
+      <p class="secondario descr-modo">Uno su OOP o template, ${L.n === 2 ? 'uno' : 'due'} sulle strutture dati (liste, BST…). Ogni problema vale ${L.n === 2 ? 15 : 10} punti, divisi tra i suoi test.</p>
+      <div class="etichetta-campo" style="margin-top:14px">Tempo</div>
+      <div class="segmentato">${[90, 120].map(m => `<button class="${L.minuti === m ? 'attivo' : ''}" data-azione="lab-minuti" data-m="${m}">${m} minuti</button>`).join('')}</div></div>
+    <div class="card blocco"><div class="etichetta-campo">Regole</div><div class="testo-ricco">
+      <p>Il <code>main</code> di ogni problema è già scritto e legge dei comandi da tastiera: completa le classi e le funzioni. Puoi compilare e provare l'esempio quante volte vuoi.</p>
+      <p>Voto: i punti di ogni problema sono proporzionali ai test superati; un programma che non compila prende zero. La lode arriva con tutti i test superati, nessun avviso del compilatore e nessuna perdita di memoria.</p></div></div>
+    <div class="avvio-quiz"><div class="avvio-info"><div class="grande-info"><b>${L.n}</b> problemi · <b>${L.minuti}</b> minuti</div>
+      <span class="secondario">${(S.cat.problemi || []).length} problemi nella banca</span></div>
+      <button class="btn primario grande" data-azione="lab-inizia" ${S.gpp ? '' : 'disabled'}>Inizia ${ic('destra')}</button></div>
+    ${S.gpp ? '' : bannerGpp()}
+    ${storico.length ? `<div class="card blocco"><div class="etichetta-campo">Le tue prove</div><div class="storico">${storico.map(l => `<div class="storico-riga">
+      <span>${esc(new Date(l.data + 'T00:00:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'long' }))}</span>
+      <div class="barretta lunga"><i style="width:${percento(l.voto, 30)}%;background:var(--${l.voto >= 18 ? 'verde' : 'rosso'})"></i></div>
+      <b>${l.voto}${l.lode ? 'L' : ''}/30</b><span class="pill ${l.voto >= 18 ? 'ok' : 'no'}">${l.voto >= 18 ? 'Superata' : 'Insufficiente'}</span></div>`).join('')}</div></div>` : ''}
+  </div>`;
+}
+function labInizia() {
+  const probs = estraiProblemi(S.lab.n);
+  if (!probs.length) return avviso('Nessun problema nella banca dell\'Eserciziario.');
+  S.lab = { ...S.lab, fase: 'prova', problemi: probs, att: probs[0].id, codici: Object.fromEntries(probs.map(p => [p.id, p.partenza])),
+    inizio: Date.now(), scadenza: Date.now() + S.lab.minuti * 60000, esempio: {} };
+  clearInterval(S.lab.timer);
+  S.lab.timer = setInterval(labTic, 1000);
+  renderLaboratorio();
+}
+function labTic() {
+  const resto = (S.lab.scadenza - Date.now()) / 1000, t = $('#lab-timer');
+  if (t) { t.textContent = fmtMin(resto); t.classList.toggle('urgente', resto < 600); }
+  if (resto <= 0 && S.lab.fase === 'prova') { clearInterval(S.lab.timer); avviso('Tempo scaduto: consegna automatica.'); labConsegna(true); }
+}
+function labSalvaAttuale() {
+  if (S.lab.editor && S.lab.att) { S.lab.codici[S.lab.att] = S.lab.editor.valore; api().salva_codice('lab-' + S.lab.att, S.lab.editor.valore); }
+}
+function renderLabProva(el) {
+  const L = S.lab, p = L.problemi.find(x => x.id === L.att), es = L.esempio[p.id];
+  el.innerHTML = `<div class="lab-prova">
+    <div class="lab-barra"><button class="btn fantasma piccolo" data-azione="lab-esci">${ic('sinistra')}Abbandona</button>
+      <div class="segmentato piccolo">${L.problemi.map((x, k) => `<button class="${x.id === L.att ? 'attivo' : ''}" data-azione="lab-scheda" data-id="${x.id}">${k + 1}. ${esc(x.titolo)}</button>`).join('')}</div>
+      <span class="spazio"></span><span class="pill timer" id="lab-timer">${fmtMin((L.scadenza - Date.now()) / 1000)}</span>
+      <button class="btn primario piccolo" data-azione="lab-consegna">Consegna</button></div>
+    <div class="lab-corpo">
+      <div class="lab-traccia testo-ricco"><h3>${esc(p.titolo)}</h3>${p.testo}
+        ${p.esempio ? `<div class="etichetta-campo">Esempio: input</div><pre class="uscita">${esc(p.esempio.input)}</pre>
+        <div class="etichetta-campo">Esempio: output atteso</div><pre class="uscita">${esc(p.esempio.output)}</pre>` : ''}
+        <p class="secondario piccola">Alla consegna il programma viene provato su ${plur(p.n_test, 'test', 'test')} (questo esempio compreso).</p></div>
+      <div class="lab-destra">
+        <div class="editor-card"><div class="editor-barra"><span class="file">${ic('codice')}${esc(p.id)}.cpp</span><span class="spazio"></span>
+          <button class="btn secondario piccolo" data-azione="formatta">${ic('codice')}Formatta</button>
+          <button class="btn primario piccolo" data-azione="lab-prova" id="lab-bottone">${ic('play')}Compila e prova l'esempio</button></div>
+          <div class="editor" id="lab-editor"></div></div>
+        <div class="console lab-console"><div class="console-corpo" id="lab-console">${es ? es.html : `<div class="console-attesa">${ic('terminale')}<span>Compila e prova il tuo programma sull'input dell'esempio. <kbd>Ctrl</kbd><kbd>↵</kbd></span></div>`}</div></div>
+      </div></div></div>`;
+  evidenziaBlocchi(el);
+  L.editor = new Editor($('#lab-editor'), { onCambio: () => { clearTimeout(L.tAuto); L.tAuto = setTimeout(labSalvaAttuale, 1500); },
+    onEsegui: () => labProva(), onSalva: () => labSalvaAttuale() });
+  L.editor.valore = L.codici[p.id];
+  S.c.editor = L.editor;   // «Formatta» e le scorciatoie dell'editor
+}
+function labScheda(id) { labSalvaAttuale(); S.lab.att = id; renderLaboratorio(); }
+async function labProva() {
+  const L = S.lab, p = L.problemi.find(x => x.id === L.att);
+  labSalvaAttuale();
+  const b = $('#lab-bottone'); if (b) { b.disabled = true; b.innerHTML = '<span class="rotella"></span>Compilazione…'; }
+  const r = await api().esegui('lab-' + p.id, L.codici[p.id], p.esempio?.input || '', S.tempoEsecuzione);
+  let html;
+  if (!r.compilato) html = `<div class="banner errore">${ic('x')}<span>Non compila: il voto di questo problema sarebbe zero.</span></div><pre class="uscita">${esc(r.messaggi || '')}</pre>`;
+  else {
+    const c = p.esempio ? await api().confronta(p.esempio.output, r.stdout || '') : null;
+    html = `${r.nota ? `<div class="banner errore">${ic('attenzione')}<span>${esc(r.nota)}</span></div>` : ''}
+      ${c ? `<div class="pill ${c.uguale ? 'ok' : 'no'}" style="margin-bottom:8px">${c.uguale ? ic('check') + 'Esempio superato' : ic('x') + 'L\'output dell\'esempio è diverso'}</div>` : ''}
+      ${(r.diagnostica || []).filter(d => d.tipo === 'avviso').length ? `<p class="secondario piccola">${plur(r.diagnostica.filter(d => d.tipo === 'avviso').length, 'avviso', 'avvisi')} del compilatore: per la lode non ce ne devono essere.</p>` : ''}
+      <pre class="uscita">${r.stdout ? esc(r.stdout) : '(nessun output)'}</pre>`;
+  }
+  L.esempio[p.id] = { html };
+  if (S.vista === 'laboratorio' && L.att === p.id) { $('#lab-console').innerHTML = html; const bb = $('#lab-bottone'); if (bb) { bb.disabled = false; bb.innerHTML = `${ic('play')}Compila e prova l'esempio`; } }
+}
+async function labConsegna(forza) {
+  const L = S.lab;
+  if (L.fase !== 'prova') return;
+  if (!forza && !await chiedi({ titolo: 'Consegnare la prova?', testo: 'Il programma di ogni problema verrà eseguito su tutti i test, anche quelli nascosti. Dopo non potrai più modificarlo.', ok: 'Consegna', annulla: 'Continua' })) return;
+  labSalvaAttuale();
+  clearInterval(L.timer);
+  L.fase = 'correzione';
+  $('#v-laboratorio').innerHTML = `<div class="console-attesa" style="height:100%">${ic('orologio')}<span class="rotella grande"></span><span>Correzione in corso: compilo ed eseguo ogni problema su tutti i test…</span></div>`;
+  const r = await api().valuta_laboratorio(L.problemi.map(p => ({ id: p.id, codice: L.codici[p.id] })));
+  if (r.errore) { avviso(r.errore, 'errore'); L.fase = 'prova'; L.timer = setInterval(labTic, 1000); return renderLaboratorio(); }
+  L.esito = r; L.fase = 'esito'; L.minutiUsati = Math.round((Date.now() - L.inizio) / 60000);
+  S.prog.laboratori = S.prog.laboratori || [];
+  S.prog.laboratori.push({ data: oggiISO(), voto: r.voto, lode: r.lode, minuti: L.minutiUsati, problemi: L.problemi.map(p => p.id) });
+  Gioco.registra(S.prog, 's');
+  salvaProgressi();
+  renderLaboratorio();
+  setTimeout(() => S.bit?.reagisci(r.superato ? 'simulazioneOk' : 'simulazioneNo'), 400);
+}
+async function labEsci() {
+  if (!await chiedi({ titolo: 'Abbandonare la prova?', testo: 'Il codice resta salvato, ma la prova non viene corretta né registrata.', ok: 'Abbandona', annulla: 'Continua', pericolo: true })) return;
+  labSalvaAttuale(); clearInterval(S.lab.timer);
+  S.lab = { fase: 'scelta', n: S.lab.n, minuti: S.lab.minuti }; renderLaboratorio();
+}
+function renderLabEsito(el) {
+  const L = S.lab, r = L.esito;
+  el.innerHTML = `<div class="lab-scelta">
+    <div class="lab-voto ${r.superato ? 'ok' : 'no'}"><b>${r.voto}${r.lode ? '<sup>L</sup>' : ''}</b><span>/ 30</span></div>
+    <h1 style="text-align:center">${r.lode ? 'Trenta e lode.' : r.superato ? 'Prova superata.' : 'Non ancora sufficiente.'}</h1>
+    <p class="secondario" style="text-align:center">${r.punti} punti · ${L.minutiUsati} minuti su ${L.minuti}${r.superato ? '' : ' · servono 18 punti'}</p>
+    ${r.problemi.map(p => { const pr = L.problemi.find(x => x.id === p.id), m = p.memoria || {}; return `<div class="card blocco">
+      <div class="riga-campo"><div class="etichetta-campo">${esc(pr?.titolo || p.id)}</div><b>${p.punti} / ${p.peso} punti</b></div>
+      ${!p.compilato ? `<div class="banner errore">${ic('x')}<span>Non compila: zero punti.</span></div><details><summary>Messaggi del compilatore</summary><pre class="uscita">${esc(p.messaggi)}</pre></details>`
+      : `<div class="lab-test">${p.test.map(t => `<span class="pill ${t.ok ? 'ok' : 'no'}" title="${t.visibile ? 'Esempio visibile' : 'Test nascosto'}">${t.ok ? ic('check') : ic('x')}${t.visibile ? 'esempio' : 'test ' + t.nome}</span>`).join('')}</div>
+        <p class="secondario piccola">${p.superati} test superati su ${p.totale}${p.avvisi ? ` · ${plur(p.avvisi, 'avviso', 'avvisi')} del compilatore` : ''}${m.bilancio ? ` · memoria: ${m.perdite?.length ? m.bilancio.persi_byte + ' byte persi' : 'nessuna perdita'}${m.errori?.length ? ', ' + m.errori.length + ' errori' : ''}` : ''}</p>
+        ${p.test.filter(t => !t.ok).slice(0, 2).map(t => `<details><summary>Test ${esc(t.nome)} non superato${t.nota ? ': ' + esc(t.nota) : ''}</summary>
+          <div class="lab-diff"><div><div class="etichetta-campo">Input</div><pre class="uscita">${esc(t.input)}</pre></div>
+          <div><div class="etichetta-campo">Atteso</div><pre class="uscita">${esc(t.atteso)}</pre></div>
+          <div><div class="etichetta-campo">Il tuo programma</div><pre class="uscita">${esc(t.ottenuto) || '(niente)'}</pre></div></div></details>`).join('')}`}
+      <div class="azioni"><button class="btn secondario piccolo" data-azione="lab-soluzione" data-id="${p.id}">${ic('libro')}Soluzione di riferimento</button></div></div>`; }).join('')}
+    <div class="azioni centro"><button class="btn primario" data-azione="lab-nuova">Nuova simulazione</button></div></div>`;
+}
+function labSoluzione(id) {
+  const p = (S.cat.problemi || []).find(x => x.id === id); if (!p) return;
+  apriFoglio(`<div class="foglio-testa riga"><h3 style="margin:0">Soluzione · ${esc(p.titolo)}</h3><span class="spazio"></span>
+    <button class="btn icona piccolo secondario" data-azione="chiudi-foglio">${ic('x')}</button></div>
+    <div style="overflow:auto;flex:1"><pre class="cpp">${esc(p.soluzione)}</pre></div>`, 'largo');
+}
+
+
+/* =====================================================================
+   HUD: palette comandi (Ctrl+K) e barra di stato in stile tmux
+   ===================================================================== */
+function comandi() {
+  const c = [
+    ...VISTE.map(([v, t], k) => ({ t: 'Vai a ' + (v === 'bit' ? nomePet() : t), ic: v, tasto: 'Ctrl+' + (k + 1), f: () => vai(v) })),
+    { t: 'Ripasso di oggi (quiz)', ic: 'ripeti', f: () => AZIONI['quiz-ripasso']() },
+    { t: 'Simulazione del quiz (30 domande)', ic: 'orologio', f: () => AZIONI['quiz-esame']?.() },
+    { t: 'Simulazione di laboratorio con voto', ic: 'orologio', f: () => vai('laboratorio') },
+    { t: 'Debug in 60 secondi', ic: 'bersaglio', f: () => { vai('quiz'); S.q.fase = 'debug'; renderQuiz(); } },
+    { t: 'Stack & Heap', ic: 'altro', f: () => apriVisualizzatore() },
+    { t: 'Guardaroba di ' + nomePet(), ic: 'bit', f: () => apriArmadio() },
+    { t: 'Lettore musicale', ic: 'musica', tasto: 'Ctrl+M muto', f: () => S.lettore?.apri() },
+    { t: 'Ripasso pre-appello (PDF)', ic: 'salva', f: () => stampaRipasso() },
+    { t: 'Impostazioni', ic: 'impostazioni', tasto: 'Ctrl+,', f: () => apriImpostazioni() },
+    ...S.moduli.filter(m => m > 0).map(m => ({ t: `Quiz del Modulo ${m} · ${titoloModulo(m)}`, ic: 'quiz', f: () => AZIONI['quiz-modulo']({ m }) })),
+    ...S.cat.esercizi.map(e => ({ t: `${e.modulo ? 'M' + e.modulo : 'Esame'} · ${e.tipo === 'es' ? e.numero + '. ' : ''}${e.titolo}`, ic: 'codice', piccolo: true,
+      f: () => { if (S.vista !== 'codice') vai('codice'); apriEsercizio(e.id); } })),
+  ];
+  return c;
+}
+function punteggio(testo, q) {   // ricerca «a salti»: le lettere nell'ordine, premiando parole intere e inizio
+  testo = testo.toLowerCase(); q = q.toLowerCase().trim();
+  if (!q) return 1;
+  if (testo.includes(q)) return 100 - testo.indexOf(q);
+  let i = 0, p = 0;
+  for (const c of q) { const k = testo.indexOf(c, i); if (k < 0) return 0; p += k === i ? 2 : 1; i = k + 1; }
+  return p;
+}
+function apriComandi() {
+  document.querySelector('.cmdk-velo')?.remove();
+  const tutti = comandi();
+  const velo = document.createElement('div');
+  velo.className = 'cmdk-velo';
+  velo.innerHTML = `<div class="cmdk" role="dialog" aria-label="Palette dei comandi"><input placeholder="Cerca un comando, un modulo, un esercizio…" aria-label="Comando">
+    <div class="cmdk-lista" role="listbox"></div></div>`;
+  document.body.appendChild(velo);
+  const inp = velo.querySelector('input'), lista = velo.querySelector('.cmdk-lista');
+  let trovati = [], sel = 0;
+  const disegna = () => {
+    const q = inp.value;
+    trovati = tutti.map(c => [punteggio(c.t, q), c]).filter(([p, c]) => p > 0 && (q.trim() || !c.piccolo)).sort((a, b) => b[0] - a[0]).slice(0, 40).map(x => x[1]);
+    sel = Math.min(sel, Math.max(0, trovati.length - 1));
+    lista.innerHTML = trovati.map((c, k) => `<button class="cmdk-voce ${k === sel ? 'sel' : ''}" data-k="${k}" role="option" aria-selected="${k === sel}">${ic(c.ic)}<span>${esc(c.t)}</span>${c.tasto ? `<small>${esc(c.tasto)}</small>` : ''}</button>`).join('')
+      || '<div class="cmdk-vuoto">Nessun comando con queste lettere.</div>';
+    lista.querySelector('.sel')?.scrollIntoView({ block: 'nearest' });
+  };
+  const chiudi = () => velo.remove();
+  const esegui = k => { const c = trovati[k]; chiudi(); c?.f(); };
+  inp.addEventListener('input', () => { sel = 0; disegna(); });
+  inp.addEventListener('keydown', ev => {
+    if (ev.key === 'ArrowDown') { ev.preventDefault(); sel = Math.min(trovati.length - 1, sel + 1); disegna(); }
+    else if (ev.key === 'ArrowUp') { ev.preventDefault(); sel = Math.max(0, sel - 1); disegna(); }
+    else if (ev.key === 'Enter') { ev.preventDefault(); esegui(sel); }
+    else if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); chiudi(); }
+  });
+  velo.addEventListener('click', ev => { if (ev.target === velo) return chiudi(); const b = ev.target.closest('.cmdk-voce'); if (b) esegui(+b.dataset.k); });
+  disegna(); inp.focus();
+}
+/* barra di stato: finestre come in tmux, giorni all'appello, ritmo consigliato, serie, livello, ora */
+function ritmo() {
+  const g = giorniAllEsame();
+  if (g === null || g < 1) return null;
+  const es = S.cat.esercizi.filter(e => e.tipo === 'es' && !S.prog.esercizi[e.id]?.fatto).length;
+  const quiz = S.cat.quiz.filter(q => !S.prog.quiz[q.id]?.ultima).length;
+  const orale = S.cat.orale.filter(o => !Ripasso.sicura(S.prog.orale[o.id], 'orale')).length;
+  return { g, es: Math.ceil(es / g), quiz: Math.ceil(quiz / g), orale: Math.ceil(orale / g) };
+}
+function disegnaTmux() {
+  const el = $('#tmux'); if (!el || !S.cat) return;
+  const st = S.gioco || statoGioco(), r = ritmo(), ora = new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+  el.innerHTML = `<span class="tm-sessione">[prog2]</span>${VISTE.map(([v, t], k) =>
+    `<span class="tm-fin ${S.vista === v ? 'attiva' : ''}" data-azione="vai" data-vista="${v}" title="Ctrl+${k + 1}">${k + 1}:${esc((v === 'bit' ? nomePet() : t).toLowerCase())}</span>`).join('')}
+    <span class="tm-spazio"></span>
+    ${r ? `<span class="tm-dx" title="Per finire tutto entro l'appello, al giorno">ritmo ${r.es} es · ${r.quiz} quiz · ${r.orale} orale /g</span><span class="tm-dx">T-${r.g} gg</span>`
+      : `<span class="tm-dx">appello non impostato</span>`}
+    <span class="tm-dx">serie ${st.serie}</span><span class="tm-dx">LV ${st.livello}</span><span class="tm-dx">${ora}</span>`;
 }
 
 /* --- pannelli comprimibili: barra principale (Ctrl+B) ed elenco esercizi (Ctrl+E) --- */
@@ -265,7 +708,7 @@ function statModulo(m) {
   const provati = qs.filter(q => pq[q.id]);
   const giusti = provati.filter(q => pq[q.id].ultima);
   const os = S.cat.orale.filter(o => o.modulo === m);
-  const sapute = os.filter(o => (po[o.id]?.box || 0) >= 3);
+  const sapute = os.filter(o => Ripasso.sicura(po[o.id], 'orale'));
   const es = S.cat.esercizi.filter(e => e.modulo === m && e.tipo === 'es');
   const fatti = es.filter(e => pe[e.id]?.fatto);
   const lab = S.cat.esercizi.filter(e => e.modulo === m && (e.tipo === 'lab' || e.tipo === 'esame'));
@@ -301,9 +744,13 @@ function saluto() { const h = new Date().getHours(); return h < 13 ? 'Buongiorno
 
 function consigli() {
   const pq = S.prog.quiz, pe = S.prog.esercizi, po = S.prog.orale, out = [];
-  const sbagliate = S.cat.quiz.filter(q => pq[q.id]?.ultima === false).length;
-  if (sbagliate) out.push({ icona: 'ripeti', colore: 'rosso', titolo: `Correggi ${plur(sbagliate, 'risposta sbagliata', 'risposte sbagliate')}`,
-    testo: 'Le domande sbagliate sono quelle che ti fanno perdere punti. Rifalle finché non le sai.', azione: 'quiz-errori', bottone: 'Inizia' });
+  const rq = Ripasso.conta(S.cat.quiz, q => pq[q.id], 'quiz');
+  if (rq.scadute) out.push({ icona: 'ripeti', colore: 'rosso', titolo: `Ripasso di oggi: ${plur(rq.scadute, 'domanda', 'domande')}`,
+    testo: 'Il ripasso a intervalli ti ripropone le sbagliate e quelle che stai per dimenticare, ognuna al momento giusto.', azione: 'quiz-ripasso', bottone: 'Ripassa' });
+  const esDaRifare = S.cat.esercizi.filter(e => pe[e.id]?.fatto && Ripasso.scadenza(pe[e.id], 'esercizi') <= oggiISO());
+  if (esDaRifare.length) out.push({ icona: 'terminale', colore: 'arancio', titolo: `Rifai a memoria: ${esc(esDaRifare[0].titolo)}`,
+    testo: `${plur(esDaRifare.length, 'esercizio fatto', 'esercizi fatti')} da riscrivere senza guardare la soluzione: è così che il codice si fissa.`,
+    azione: 'codice-apri', id: esDaRifare[0].id, bottone: 'Apri' });
   const deboli = S.moduli.filter(m => m > 0).map(m => [m, statModulo(m)])
     .filter(([, s]) => s.provati >= 3 && s.giusti / s.provati < 0.7)
     .sort((a, b) => a[1].giusti / a[1].provati - b[1].giusti / b[1].provati);
@@ -315,13 +762,16 @@ function consigli() {
     || S.cat.esercizi.find(e => e.tipo === 'lab' && !pe[e.id]?.fatto);
   if (lab) out.push({ icona: 'terminale', colore: 'verde', titolo: `Laboratorio del Modulo ${lab.modulo}`,
     testo: 'Il laboratorio è la prova più selettiva. Uno step alla volta, compilando sempre.', azione: 'codice-apri', id: lab.id, bottone: 'Apri' });
-  const daFare = S.cat.orale.filter(o => (po[o.id]?.box || 0) < 3).length;
+  const daFare = S.cat.orale.filter(o => !Ripasso.sicura(po[o.id], 'orale')).length;
   if (daFare) out.push({ icona: 'orale', colore: 'viola', titolo: 'Allenati all\'orale',
     testo: `${daFare} domande su ${S.cat.orale.length} non sono ancora sicure. Rispondi ad alta voce.`, azione: 'vai', vista: 'orale', bottone: 'Inizia' });
   const ultima = S.prog.simulazioni.at(-1);
   if (!ultima || ultima.data !== oggiISO()) out.push({ icona: 'orologio', colore: 'accento', titolo: 'Simulazione del quiz',
     testo: ultima ? `L'ultima volta: ${ultima.giuste}/${ultima.totale}. Trenta domande, sessanta minuti.` : 'Trenta domande in sessanta minuti, come all\'esame. Soglia: 18.',
     azione: 'quiz-esame', bottone: 'Inizia' });
+  if (S.cat.problemi?.length && !(S.prog.laboratori || []).some(l => l.data === oggiISO()) && giorniAllEsame() !== null && giorniAllEsame() <= 14)
+    out.push({ icona: 'orologio', colore: 'verde', titolo: 'Simulazione di laboratorio', azione: 'vai', vista: 'laboratorio', bottone: 'Inizia',
+      testo: '2 o 3 problemi d\'esame, cronometro vero, test nascosti e voto in trentesimi alla consegna.' });
   const mai = S.moduli.filter(m => m > 0 && statModulo(m).provati === 0);
   if (mai.length && out.length < 4) out.push({ icona: 'stella', colore: 'accento', titolo: `Prova i quiz del Modulo ${mai[0]}`,
     testo: `${titoloModulo(mai[0])}: non hai ancora risposto a nessuna domanda.`, azione: 'quiz-modulo', m: mai[0], bottone: 'Inizia' });
@@ -438,7 +888,8 @@ function cartaModulo(m) {
    QUIZ
    ===================================================================== */
 const MODI = {
-  allenamento: ['Allenamento', 'Correzione immediata con il commento della dispensa. Le domande sbagliate o mai viste escono più spesso.'],
+  allenamento: ['Allenamento', 'Correzione immediata. Prima le domande da ripassare, poi le nuove. Una sbagliata torna dopo almeno 6 altre domande, con le risposte in un altro ordine.'],
+  ripasso: ['Da ripassare', 'Solo quelle che il ripasso a intervalli ti propone oggi (sbagliate o quasi dimenticate).'],
   errori: ['Da correggere', 'Solo le domande a cui l\'ultima volta hai risposto male.'],
   nuove: ['Mai viste', 'Solo le domande che non hai ancora affrontato.'],
   esame: ['Esame', 'Come la prova vera: 30 domande, 60 minuti, correzione solo alla consegna. Soglia: 18 risposte giuste.'],
@@ -448,7 +899,9 @@ function quizPool() {
   const pq = S.prog.quiz;
   let pool = S.cat.quiz.filter(q => S.q.moduli.has(q.modulo));
   if (S.q.modo === 'errori') pool = pool.filter(q => pq[q.id]?.ultima === false);
+  if (S.q.modo === 'ripasso') pool = pool.filter(q => pq[q.id] && Ripasso.scadenza(pq[q.id], 'quiz') <= oggiISO());
   if (S.q.modo === 'nuove') pool = pool.filter(q => !pq[q.id]);
+  pool = pool.filter(q => S.q.livelli.has(q.liv));
   return pool;
 }
 
@@ -458,6 +911,7 @@ function renderQuiz() {
   if (S.q.fase !== 'sessione') S.bit?.domanda(null);
   if (S.q.fase === 'sessione') return renderQuizSessione(el);
   if (S.q.fase === 'esito') return renderQuizEsito(el);
+  if (S.q.fase === 'debug') return renderDebug(el);
   const pool = quizPool(), esame = S.q.modo === 'esame';
   const n = esame ? Math.min(30, pool.length) : Math.min(S.q.num, pool.length);
   const sim = S.prog.simulazioni.slice(-8).reverse();
@@ -479,7 +933,12 @@ function renderQuiz() {
       <div class="chips">${S.moduli.filter(m => S.cat.quiz.some(q => q.modulo === m)).map(m =>
         `<button class="chip ${S.q.moduli.has(m) ? 'on' : ''}" data-azione="quiz-chip" data-m="${m}">
           ${m ? `<b>M${m}</b> ${CORTI[m] || ''}` : `${ic('orologio')} Simulazione d'esame`}</button>`).join('')}</div>
+      <div class="riga-campo" style="margin-top:14px"><div class="etichetta-campo">Difficoltà</div></div>
+      ${Strumenti.filtroLivelli(S.q.livelli, 'data-azione="quiz-liv" data-l')}
     </div>
+    ${S.cat.debug?.length ? `<div class="card blocco riga-debug"><div><div class="etichetta-campo">Debug in 60 secondi</div>
+      <p class="secondario" style="margin:4px 0 0">Un programma con un solo errore da esame: trova la riga prima che scada il minuto.</p></div>
+      <button class="btn secondario" data-azione="quiz-debug">${ic('bersaglio')}Gioca</button></div>` : ''}
     <div class="avvio-quiz">
       <div class="avvio-info">
         ${esame ? `<div class="grande-info"><b>${n}</b> domande · <b>${Math.round(60 * n / 30)}</b> minuti</div>`
@@ -499,12 +958,10 @@ function quizInizia() {
   if (!pool.length) return avviso('Nessuna domanda con questi filtri.');
   const pq = S.prog.quiz;
   let lista;
-  if (S.q.modo === 'esame') lista = mescola(pool).slice(0, 30);
-  else {
-    const pesi = pool.map(q => { const s = pq[q.id]; return !s ? 3 : s.ultima === false ? 5 : 1 / (1 + (s.g || 0)); });
-    lista = campionePesato(pool, pesi, Math.min(S.q.num, pool.length));
-  }
-  Object.assign(S.q, { fase: 'sessione', lista, i: 0, risposte: {}, esame: S.q.modo === 'esame', finito: false, inizio: Date.now() });
+  // ogni domanda viene «presentata» con le opzioni in ordine casuale (e il commento rimappato)
+  if (S.q.modo === 'esame') lista = mescola(pool).slice(0, 30).map(Ripasso.presenta);
+  else lista = Ripasso.scegli(pool, q => pq[q.id], Math.min(S.q.num, pool.length), { raff: RAFF_QUIZ }).map(Ripasso.presenta);
+  Object.assign(S.q, { fase: 'sessione', lista, i: 0, risposte: {}, ritorno: {}, esame: S.q.modo === 'esame', finito: false, inizio: Date.now() });
   S.bit?.azzeraSerie();
   clearInterval(S.q.timer);
   if (S.q.esame) {
@@ -538,7 +995,10 @@ function renderQuizSessione(el) {
     const ok = scelta === q.giusta;
     riscontro = `<div class="riscontro ${ok ? 'ok' : 'no'}">
       <div class="riscontro-titolo">${ok ? ic('check') + 'Esatto.' : ic('x') + `Non esatto. La risposta corretta è la ${'ABCD'[q.giusta]}.`}</div>
-      ${q.commento ? `<div class="testo-ricco">${q.commento}</div>` : ''}</div>`;
+      ${q.commento ? `<div class="testo-ricco">${q.commento}</div>` : ''}
+      ${!ok && !Q.esame ? `<div class="secondario piccola ritorno">${ic('ripeti')} ${Q.ritorno[Q.i]
+        ? 'La rivedrai fra qualche domanda, con le risposte in un altro ordine: non memorizzare la lettera, capisci il perché.'
+        : 'Tornerà nel prossimo ripasso, con le risposte in un altro ordine.'}</div>` : ''}</div>`;
   }
   const ultima = Q.i === n - 1;
   el.innerHTML = `
@@ -551,7 +1011,7 @@ function renderQuizSessione(el) {
       </div>
       <div class="sessione-corpo">
         ${Q.esame && !Q.finito ? '' : '<div class="bit-posto" data-posto="quiz" data-layout="riga" data-lato="104" data-sguardo="giu"></div>'}
-        <div class="sopratitolo accento">${esc(dove)}</div>
+        <div class="sopratitolo accento riga-sbarre">${Strumenti.sbarre(q.liv)}<span>${esc(dove)}</span></div>
         <div class="domanda testo-ricco">${q.domanda}</div>
         <div class="opzioni ${rivela ? 'rivelate' : ''}">${opz}</div>
         ${riscontro}
@@ -579,6 +1039,8 @@ function renderQuizSessione(el) {
 function registraQuiz(q, ok) {
   const s = S.prog.quiz[q.id] || (S.prog.quiz[q.id] = { g: 0, s: 0 });
   s[ok ? 'g' : 's'] = (s[ok ? 'g' : 's'] || 0) + 1;
+  Ripasso.aggiorna(s, ok ? 2 : 0, 'quiz');          // box, facilità e prossima scadenza
+  RAFF_QUIZ.passo(); if (!ok) RAFF_QUIZ.sbagliata(q.id);
   s.ultima = ok; s.data = oggiISO();
   Gioco.registra(S.prog, 'q'); if (ok) Gioco.registra(S.prog, 'g');
 }
@@ -592,6 +1054,8 @@ function quizScegli(k) {
     if (Q.risposte[Q.i] !== undefined) return;
     Q.risposte[Q.i] = k;
     registraQuiz(q, k === q.giusta);
+    // sbagliata: torna dopo 6-8 altre domande (se la sessione è abbastanza lunga), rimescolata
+    if (k !== q.giusta) Q.ritorno[Q.i] = Ripasso.rimetti(Q.lista, Q.i, q);
     S.bit?.reagisci(k === q.giusta ? 'giusta' : 'sbagliata');
     salvaProgressi();
   } else Q.risposte[Q.i] = k;
@@ -665,12 +1129,16 @@ function renderQuizEsito(el) {
 /* =====================================================================
    ORALE
    ===================================================================== */
-function oralePool() { return S.o.filtro === 'tutti' ? S.cat.orale : S.cat.orale.filter(o => o.modulo === +S.o.filtro); }
+function oralePool() {
+  const p = (S.o.filtro === 'tutti' ? S.cat.orale : S.cat.orale.filter(o => o.modulo === +S.o.filtro)).filter(o => S.o.livelli.has(o.liv));
+  return p.length ? p : S.cat.orale.filter(o => S.o.filtro === 'tutti' || o.modulo === +S.o.filtro);
+}
 function oraleProssima() {
   const pool = oralePool(), po = S.prog.orale;
   if (!pool.length) return;
-  const pesi = pool.map(o => (o.id === S.o.corrente?.id && pool.length > 1) ? 1e-4 : Math.pow(5 - (po[o.id]?.box || 0), 2));
-  S.o.corrente = campionePesato(pool, pesi, 1)[0];
+  const prima = S.o.corrente?.id;
+  S.o.corrente = Ripasso.scegli(pool, o => po[o.id], 1,
+    { tipo: 'orale', raff: RAFF_ORALE, escludi: o => o.id === prima && pool.length > 1 })[0];
   S.o.mostrata = false;
   fermaTimerOrale();
   renderOrale();
@@ -679,8 +1147,8 @@ function oraleProssima() {
 function renderOrale() {
   const el = $('#v-orale');
   if (!S.o.corrente || (S.o.filtro !== 'tutti' && S.o.corrente.modulo !== +S.o.filtro)) { S.o.corrente = null; return oraleProssima(); }
-  const o = S.o.corrente, po = S.prog.orale, box = po[o.id]?.box || 0;
-  const sicure = S.cat.orale.filter(x => (po[x.id]?.box || 0) >= 3).length;
+  const o = S.o.corrente, po = S.prog.orale, box = Ripasso.box(po[o.id], 'orale');
+  const sicure = S.cat.orale.filter(x => Ripasso.sicura(po[x.id], 'orale')).length;
   const moduli = S.moduli.filter(m => S.cat.orale.some(x => x.modulo === m));
   el.innerHTML = `
     <header class="testata riga">
@@ -690,13 +1158,14 @@ function renderOrale() {
           <option value="tutti">Tutti i moduli</option>
           ${moduli.map(m => `<option value="${m}" ${String(m) === String(S.o.filtro) ? 'selected' : ''}>Modulo ${m} · ${esc(titoloModulo(m))}</option>`).join('')}
         </select></div>
+        ${Strumenti.filtroLivelli(S.o.livelli, 'data-azione="orale-liv" data-l')}
         <span class="pill">${sicure} di ${S.cat.orale.length} sicure</span>
       </div>
     </header>
     <div class="orale-palco"><div class="card flashcard">
       <div class="flash-testa">
-        <span class="sopratitolo accento">${esc(nomeModulo(o.modulo))} · ${esc(titoloModulo(o.modulo))}</span>
-        <span class="livello" title="Livello ${box} di 4">${[1, 2, 3, 4].map(i => `<i class="${i <= box ? 'on' : ''}"></i>`).join('')}</span>
+        <span class="sopratitolo accento riga-sbarre">${Strumenti.sbarre(o.liv)}<span>${esc(nomeModulo(o.modulo))} · ${esc(titoloModulo(o.modulo))}</span></span>
+        <span class="livello" title="Padronanza ${box} di 5${po[o.id] ? ' · prossimo ripasso ' + Ripasso.scadenza(po[o.id], 'orale').split('-').reverse().join('/') : ''}">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= box ? 'on' : ''}"></i>`).join('')}</span>
       </div>
       <h2 class="flash-domanda">${o.domanda}</h2>
       <p class="secondario metodo">Rispondi <b>ad alta voce</b>, prima di guardare: una frase di definizione, un esempio o un disegno, perché serve.</p>
@@ -730,8 +1199,9 @@ function oraleMostra() {
 }
 function oraleValuta(v) {
   const o = S.o.corrente, po = S.prog.orale;
-  const s = po[o.id] || (po[o.id] = { box: 0, n: 0 });
-  s.box = v === 0 ? 0 : v === 1 ? Math.min(s.box || 0, 2) : Math.min(4, (s.box || 0) + 1);
+  const s = po[o.id] || (po[o.id] = { n: 0 });
+  Ripasso.aggiorna(s, v, 'orale');                   // 0 non la sapevo, 1 in parte, 2 la sapevo
+  RAFF_ORALE.passo(); if (v === 0) RAFF_ORALE.sbagliata(o.id);
   s.n = (s.n || 0) + 1; s.data = oggiISO();
   Gioco.registra(S.prog, 'o');
   S.bit?.reagisci(v === 2 ? 'oraleAlta' : 'oraleBassa', { m: titoloModulo(o.modulo) });
@@ -823,8 +1293,8 @@ function spiegaErrore(msg, colonna, riga) {
 }
 
 class Editor {
-  constructor(el, { onCambio, onEsegui, onSalva }) {
-    this.el = el; this.onCambio = onCambio; this.onEsegui = onEsegui; this.onSalva = onSalva;
+  constructor(el, { onCambio, onEsegui, onSalva, onAvviso = t => avviso(t) }) {
+    this.el = el; this.onCambio = onCambio; this.onEsegui = onEsegui; this.onSalva = onSalva; this.onAvviso = onAvviso;
     el.innerHTML = `<div class="ed-numeri"><div class="ed-numeri-int"></div></div>
       <div class="ed-area"><div class="ed-strato"><div class="ed-riga-attiva"></div><div class="ed-errori"></div></div>
       <pre class="ed-hl" aria-hidden="true"><code></code></pre>
@@ -904,6 +1374,47 @@ class Editor {
     this.rigaAttiva();
   }
   inserisci(t) { document.execCommand('insertText', false, t); }
+  /* Shift+Alt+F: rientri rifatti da formatta.js (il contenuto delle righe non cambia).
+     Si sostituisce tutto con insertText, così Ctrl+Z torna indietro in un colpo solo. */
+  formatta() {
+    const ta = this.ta, prima = ta.value;
+    if (!window.FormattaCpp) return;
+    const dopo = FormattaCpp.formatta(prima);
+    if (dopo === prima) { this.onAvviso?.('Il codice è già in ordine'); return; }
+    const riga = prima.slice(0, ta.selectionStart).split('\n').length;
+    ta.focus(); ta.setSelectionRange(0, prima.length); this.inserisci(dopo);
+    const righe = dopo.split('\n'), p = righe.slice(0, riga - 1).join('\n').length + (riga > 1 ? 1 : 0);
+    const pos = Math.min(dopo.length, p + (righe[riga - 1] || '').match(/^\s*/)[0].length);
+    ta.setSelectionRange(pos, pos); this.rigaAttiva?.(); this.onAvviso?.('Codice formattato (Ctrl+Z per annullare)');
+  }
+  /* chiusura automatica di ( [ { " ' :
+     - con del testo selezionato lo racchiude;
+     - davanti a una chiusura già scritta la «scavalca» invece di raddoppiarla;
+     - Backspace tra due caratteri appaiati appena aperti li toglie entrambi;
+     - niente virgolette doppie dentro una parola (l'apostrofo di «l'array» nei commenti) */
+  coppie(e) {
+    const ta = this.ta, v = ta.value, a = ta.selectionStart, b = ta.selectionEnd;
+    const APRI = { '(': ')', '[': ']', '{': '}', '"': '"', '\'': '\'' }, CHIUDI = new Set([')', ']', '}', '"', '\'']);
+    const prima = v[a - 1] || '', dopo = v[b] || '';
+    const riga = v.slice(v.lastIndexOf('\n', a - 1) + 1, a);
+    const inCommento = /\/\//.test(riga.replace(/"(?:\\.|[^"\\])*"/g, '""'));
+    if (e.key === 'Backspace' && a === b && a > 0 && APRI[prima] === dopo && !inCommento) {
+      e.preventDefault(); ta.setSelectionRange(a - 1, a + 1); this.inserisci(''); return true;
+    }
+    if (e.key.length !== 1) return false;
+    if (CHIUDI.has(e.key) && a === b && dopo === e.key && (e.key !== '"' && e.key !== '\'' || /[^\s(\[{,=]/.test(prima))) {
+      e.preventDefault(); ta.setSelectionRange(a + 1, a + 1); return true;   // scavalca la chiusura
+    }
+    const chiusa = APRI[e.key];
+    if (!chiusa || inCommento) return false;
+    if (a !== b) {                                    // racchiude la selezione
+      e.preventDefault(); const sel = v.slice(a, b);
+      this.inserisci(e.key + sel + chiusa); ta.setSelectionRange(a + 1, a + 1 + sel.length); return true;
+    }
+    if ((e.key === '"' || e.key === '\'') && (/\w/.test(prima) || prima === '\\' || /\w/.test(dopo))) return false;
+    if (/\w/.test(dopo)) return false;                 // davanti a una parola non si chiude nulla
+    e.preventDefault(); this.inserisci(e.key + chiusa); ta.setSelectionRange(a + 1, a + 1); return true;
+  }
   righeSelezionate() {
     const v = this.ta.value, a = this.ta.selectionStart, b = this.ta.selectionEnd;
     const ini = v.lastIndexOf('\n', a - 1) + 1;
@@ -920,6 +1431,8 @@ class Editor {
     const ta = this.ta, ctrl = e.ctrlKey || e.metaKey;
     if ((ctrl && e.key === 'Enter') || e.key === 'F5') { e.preventDefault(); return this.onEsegui?.(); }
     if (ctrl && e.key.toLowerCase() === 's') { e.preventDefault(); return this.onSalva?.(); }
+    if (e.shiftKey && e.altKey && (e.code === 'KeyF' || e.key.toLowerCase() === 'f')) { e.preventDefault(); return this.formatta(); }
+    if (!ctrl && !e.altKey && this.coppie(e)) return;
     if (ctrl && (e.key === '/' || e.code === 'Slash' || e.key === '7' && e.shiftKey)) {
       e.preventDefault();
       const { testo } = this.righeSelezionate();
@@ -961,7 +1474,10 @@ class Editor {
    CODICE
    ===================================================================== */
 const MODELLO = t => `// ${t}\n#include <iostream>\nusing namespace std;\n\nint main() {\n    \n    return 0;\n}\n`;
-const statoEs = id => { const s = S.prog.esercizi[id] || {}; return s.fatto ? 'fatto' : s.iniziato ? 'iniziato' : 'nuovo'; };
+/* gli esercizi dell'Eserciziario hanno un codice di partenza con le firme già scritte */
+const modelloDi = e => e.partenza || MODELLO(e.titolo);
+const statoEs = id => { const s = S.prog.esercizi[id] || {};
+  return s.fatto ? (Ripasso.scadenza(s, 'esercizi') <= oggiISO() ? 'fatto ripassa' : 'fatto') : s.iniziato ? 'iniziato' : 'nuovo'; };
 const ORDINE_TIPO = { esame: 0, lab: 1, pattern: 2, es: 3 };
 
 function renderCodice() {
@@ -979,6 +1495,7 @@ function renderCodice() {
               <button data-azione="es-filtro" data-f="dafare">Da fare</button>
               <button data-azione="es-filtro" data-f="fatti">Fatti</button>
             </div>
+            <div id="es-livelli"></div>
           </div>
           <div class="lista-es" id="lista-es"></div>
         </aside>
@@ -1000,14 +1517,18 @@ function disegnaVuoto() {
     <h2>Scegli un esercizio</h2>
     <p class="secondario">Ogni modulo ha il pattern da riscrivere a memoria, il laboratorio a step e dieci esercizi.
     Scrivi, premi <kbd>Ctrl</kbd> <kbd>↵</kbd> per compilare con g++ come in laboratorio, poi confronta il tuo output con quello della soluzione.</p>
-    <div class="azioni centro"><button class="btn primario" data-azione="codice-apri" data-id="esame-lab">${ic('orologio')}Simulazione d'esame</button>
+    <div class="azioni centro">${S.cat.problemi?.length ? `<button class="btn primario" data-azione="vai" data-vista="laboratorio">${ic('orologio')}Simulazione di laboratorio (con voto)</button>` : ''}
+    <button class="btn secondario" data-azione="codice-apri" data-id="esame-lab">${ic('orologio')}Traccia d'esame della dispensa</button>
+    <button class="btn secondario" data-azione="viz-apri">${ic('altro')}Stack &amp; Heap</button>
     ${(() => { const l = S.cat.esercizi.find(e => e.tipo === 'lab' && !S.prog.esercizi[e.id]?.fatto); return l ? `<button class="btn secondario" data-azione="codice-apri" data-id="${l.id}">Prossimo laboratorio</button>` : ''; })()}</div>
-    ${S.gpp ? '' : `<div class="banner">${ic('attenzione')} Non trovo il compilatore g++: ${comeInstallareGpp()}</div>`}
+    ${S.gpp ? '' : bannerGpp()}
   </div>`;
 }
 
 function disegnaLista() {
   const pe = S.prog.esercizi, f = S.c.filtro, cerca = S.c.cerca;
+  S.c.livelli = S.c.livelli || new Set([1, 2, 3]);
+  const liv = $('#es-livelli'); if (liv) liv.innerHTML = Strumenti.filtroLivelli(S.c.livelli, 'data-azione="es-liv" data-l');
   const gruppi = S.moduli.map(m => {
     let es = S.cat.esercizi.filter(e => e.modulo === m)
       .sort((a, b) => ORDINE_TIPO[a.tipo] - ORDINE_TIPO[b.tipo] || (a.numero || 0) - (b.numero || 0));
@@ -1015,6 +1536,7 @@ function disegnaLista() {
     if (f === 'dafare') es = es.filter(e => !pe[e.id]?.fatto);
     if (f === 'fatti') es = es.filter(e => pe[e.id]?.fatto);
     if (cerca) es = es.filter(e => (e.titolo + ' ' + titoloModulo(m) + ' modulo ' + m).toLowerCase().includes(cerca));
+    es = es.filter(e => S.c.livelli.has(e.liv));
     return { m, es, tot, fatti };
   }).filter(g => g.es.length);
   $('#lista-es').innerHTML = gruppi.map(({ m, es, tot, fatti }) => {
@@ -1027,9 +1549,9 @@ function disegnaLista() {
         const st = statoEs(e.id);
         const titolo = e.tipo === 'es' ? `${e.numero}. ${e.titolo}` : e.titolo;
         return `<button class="voce-es ${e.id === S.c.id ? 'sel' : ''}" data-azione="codice-apri" data-id="${e.id}">
-          <span class="stato ${st}">${st === 'fatto' ? ic('check') : ''}</span>
+          <span class="stato ${st}" ${st.includes('ripassa') ? 'title="Da rifare a memoria (ripasso)"' : ''}>${st.startsWith('fatto') ? ic('check') : ''}</span>
           <span class="voce-titolo">${esc(titolo)}</span>
-          <span class="tag ${esc(e.difficolta)}">${esc(e.difficolta)}</span></button>`;
+          ${Strumenti.sbarre(e.liv)}</button>`;
       }).join('')}</div></div>`;
   }).join('') || '<p class="secondario vuoto-lista">Nessun esercizio trovato.</p>';
 }
@@ -1052,7 +1574,7 @@ async function apriEsercizio(id) {
       <button class="btn icona piccolo secondario mostra-elenco" data-azione="elenco-riduci" id="mostra-elenco">${ic('pannello')}</button>
       <div class="lavoro-titoli">
         <div class="sopratitolo">${esc(intestazione)}</div>
-        <h2>${esc(e.titolo)} <span class="tag ${esc(e.difficolta)}">${esc(e.difficolta)}</span></h2>
+        <h2>${esc(e.titolo)} ${Strumenti.sbarre(e.liv, true)}</h2>
       </div>
       <div class="lavoro-azioni">
         <button class="pill crono" data-azione="crono" id="crono" title="Cronometro">${ic('orologio')}<span id="crono-testo">00:00</span></button>
@@ -1070,6 +1592,9 @@ async function apriEsercizio(id) {
         <span class="file">${ic('codice')}${esc(id)}.cpp<i class="pallino" id="pallino" hidden></i></span>
         <button class="ed-stato" id="ed-stato" data-azione="ed-stato"></button>
         <span class="spazio"></span>
+        <button class="btn secondario piccolo" data-azione="formatta" title="Rifà i rientri del codice (Shift+Alt+F)">${ic('codice')}Formatta</button>
+        <button class="btn secondario piccolo" data-azione="memoria" title="Compila con il controllo di new/delete: perdite, doppi delete, sforamenti">${ic('bersaglio')}Controlla memoria</button>
+        <button class="btn secondario piccolo" data-azione="viz-apri" title="Vedi nodi e puntatori su stack e heap">${ic('altro')}Stack &amp; Heap</button>
         <button class="btn secondario piccolo" data-azione="vscode-apri" title="Apri questo esercizio in VS Code, con la consegna scritta in commento">${ic('terminale')}Apri in VS Code</button>
         <button class="btn secondario piccolo" data-azione="vscode-importa" title="Copia qui il codice che hai scritto in VS Code (Ctrl+I)">${ic('salva')}Importa da VS Code</button>
         <span class="tasti"><kbd>Ctrl</kbd><kbd>↵</kbd></span>
@@ -1084,6 +1609,7 @@ async function apriEsercizio(id) {
           <button data-azione="scheda" data-s="output">Output</button>
           <button data-azione="scheda" data-s="input">Input</button>
           <button data-azione="scheda" data-s="confronto">Confronto</button>
+          <button data-azione="scheda" data-s="memoria">Memoria</button>
         </div>
         <span class="spazio"></span>
         <span id="console-stato"></span>
@@ -1102,7 +1628,7 @@ async function apriEsercizio(id) {
   });
   const salvato = await api().leggi_codice(id);
   if (S.c.id !== id) return;
-  S.c.editor.valore = salvato ?? MODELLO(e.titolo);
+  S.c.editor.valore = salvato ?? modelloDi(e);
   S.c.input = e.soluzione.input || '';
   statoControllo(null);
   if (salvato) programmaControllo(200);
@@ -1155,7 +1681,7 @@ async function salvaCodice(conAvviso) {
   clearTimeout(S.c.tAuto);
   const e = S.esPer[S.c.id], codice = S.c.editor.valore;
   if (!S.c.sporco && !conAvviso) return;
-  if (codice.trim() === MODELLO(e.titolo).trim() && !conAvviso) return;
+  if (codice.trim() === modelloDi(e).trim() && !conAvviso) return;
   await api().salva_codice(S.c.id, codice);
   S.c.sporco = false;
   const p = $('#pallino'); if (p) p.hidden = true;
@@ -1177,7 +1703,8 @@ async function esegui() {
   const codice = S.c.editor.valore;
   S.c.sporco = true;
   let r;
-  try { r = await api().esegui(S.c.id, codice, S.c.input || '', (e.tipo === 'lab' || e.tipo === 'esame') ? 20 : 10); }
+  // tempo massimo rigido (4 s, il doppio per laboratori e simulazione): poi l'albero di processi viene fermato
+  try { r = await api().esegui(S.c.id, codice, S.c.input || '', (e.tipo === 'lab' || e.tipo === 'esame') ? 2 * S.tempoEsecuzione : S.tempoEsecuzione); }
   catch (err) { r = { compilato: false, diagnostica: [], messaggi: String(err) }; }
   S.c.inCorso = false; S.c.sporco = false; $('#pallino') && ($('#pallino').hidden = true);
   const st = S.prog.esercizi[S.c.id] || (S.prog.esercizi[S.c.id] = {});
@@ -1188,8 +1715,8 @@ async function esegui() {
   S.c.editor.segnaErrori(r.diagnostica);
   if (!r.senza_compilatore) statoControllo(r.diagnostica || []);
   disegnaConsole();
-  if (!r.senza_compilatore) S.bit?.reagisci(!r.compilato ? 'compilaErrore' : (r.nota || r.uscita !== 0) ? 'crash'
-    : (r.diagnostica || []).some(d => d.tipo === 'avviso') ? 'compilaAvvisi' : 'compilaOk');
+  const reazione = Gioco.reazioneCompilazione(r);   // segfault, stack overflow, undefined reference, unused variable…
+  if (reazione) S.bit?.reagisci(reazione);
 }
 
 function segnaSchede() { $$('#console-schede button').forEach(b => b.classList.toggle('attivo', b.dataset.s === S.c.scheda)); }
@@ -1205,6 +1732,7 @@ function disegnaConsole() {
     return;
   }
   if (S.c.scheda === 'confronto') return disegnaConfronto();
+  if (S.c.scheda === 'memoria') return disegnaMemoria();
   if (!r) {
     stato.innerHTML = '';
     corpo.innerHTML = `<div class="console-attesa">${ic('terminale')}<span>Premi <b>Esegui</b> o <kbd>Ctrl</kbd><kbd>↵</kbd> per compilare con g++ ed eseguire.</span></div>`;
@@ -1214,6 +1742,7 @@ function disegnaConsole() {
   const diagRiga = d => `<button class="diag ${d.tipo}" data-azione="vai-riga" data-r="${d.riga}"><span class="diag-riga">Riga ${d.riga}</span><span class="diag-testo">${esc(d.testo)}</span>${ic('avanti')}</button>`;
   if (!r.compilato) {
     stato.innerHTML = `<span class="pill no">${ic('x')}${r.senza_compilatore ? 'Compilatore assente' : 'Non compila'}</span>`;
+    if (r.senza_compilatore) { corpo.innerHTML = bannerGpp(); return; }
     corpo.innerHTML = `
       ${errori.length ? `<div class="suggerimento">Correggi il <b>primo</b> errore e ricompila: spesso gli altri spariscono da soli.</div>
         <div class="diag-lista">${errori.slice(0, 12).map(diagRiga).join('')}</div>` : ''}
@@ -1239,6 +1768,12 @@ async function disegnaConfronto() {
   if (!S.c.confronto) {
     S.c.confronto = await api().confronta(e.soluzione.output, r.stdout || '');
     S.bit?.reagisci(S.c.confronto.uguale ? 'diffOk' : 'diffNo');
+    // un esercizio già fatto e da ripassare, riscritto con l'output giusto: ripasso registrato
+    const st = S.prog.esercizi[S.c.id];
+    if (S.c.confronto.uguale && st?.fatto && Ripasso.scadenza(st, 'esercizi') <= oggiISO()) {
+      Ripasso.aggiorna(st, 2, 'esercizi'); st.data = oggiISO(); salvaProgressi(); disegnaLista();
+      avviso('Ripasso riuscito: lo rivedrai fra ' + plur(Ripasso.giorniTra(oggiISO(), st.due), 'giorno', 'giorni'), 'ok');
+    }
   }
   const c = S.c.confronto;
   if (S.c.scheda !== 'confronto') return;
@@ -1279,6 +1814,7 @@ function esFatto() {
   const st = S.prog.esercizi[S.c.id] || (S.prog.esercizi[S.c.id] = {});
   st.fatto = !st.fatto;
   if (st.fatto) {
+    Ripasso.aggiorna(st, 2, 'esercizi');   // tornerà da rifare a memoria fra qualche giorno
     st.data = oggiISO(); const s = secondiCrono(); if (s > 30) st.minuti = Math.round(s / 60); avviso('Completato. Ottimo lavoro.', 'ok');
     if (!st.contato) { st.contato = true; Gioco.registra(S.prog, 'e'); }   // una volta sola, anche se lo si toglie e rimette
   }
@@ -1292,7 +1828,7 @@ function esFatto() {
 async function ricomincia() {
   if (!await chiedi({ titolo: 'Ricominciare da zero?', testo: 'Il tuo codice per questo esercizio verrà sostituito dal modello vuoto.', ok: 'Ricomincia', annulla: 'Annulla', pericolo: true })) return;
   const e = S.esPer[S.c.id];
-  S.c.editor.valore = MODELLO(e.titolo);
+  S.c.editor.valore = modelloDi(e);
   S.c.sporco = true; await salvaCodice();
   S.c.ultimo = null; disegnaConsole();
 }
@@ -1313,7 +1849,7 @@ async function vscodeImporta() {
   if (r.codice.replace(/\s+/g, '') === SCHELETRO) return avviso('Il file in VS Code è ancora vuoto: hai salvato (Ctrl+S)?', 'errore');
   const attuale = S.c.editor.valore, e = S.esPer[id];
   if (attuale.trim() === r.codice.trim()) return avviso('Il codice è già uguale a quello di VS Code', 'ok');
-  if (attuale.trim() && attuale.trim() !== MODELLO(e.titolo).trim() && !await chiedi({ titolo: 'Sostituire il codice?',
+  if (attuale.trim() && attuale.trim() !== modelloDi(e).trim() && !await chiedi({ titolo: 'Sostituire il codice?',
     testo: 'Il codice scritto qui verrà sostituito da quello del file di VS Code.', ok: 'Importa', annulla: 'Annulla' })) return;
   S.c.editor.valore = r.codice;
   S.c.sporco = true; await salvaCodice();
@@ -1425,8 +1961,22 @@ function livelloNuovo(st, prima) {
 /* Bit in pixel art (gioco.js): il colore del corpo è il colore d'accento scelto */
 const vestitoBit = () => ({ colore: S.imp?.accento || Gioco.COLORI[0][0], ...Gioco.vestito(S.gioco || statoGioco(), S.prog, S.imp) });
 const svgPet = (indice, umore, lato, classe = '') => Gioco.svgPet(indice, umore, { ...vestitoBit(), lato, classe });
+/* date delle evoluzioni (solo su questo dispositivo) */
+function dateEvoluzioni(st) {
+  const n = Gioco.dateEvoluzioni(st.livello, S.imp.evoluzioni);
+  if (n) salvaImp({ evoluzioni: n });
+  return S.imp.evoluzioni || {};
+}
+/* palette Matrix Rain: la pioggia esadecimale anche dietro a Bit nella sua scheda */
+function pioggiaBit() {
+  S.fermaPioggia?.(); S.fermaPioggia = null;
+  const palco = $('#v-bit .bit-palco'); if (!palco || vestitoBit().palette !== 'matrix') return;
+  palco.insertAdjacentHTML('afterbegin', '<canvas class="gr-pioggia" aria-hidden="true"></canvas>');
+  S.fermaPioggia = Gioco.pioggiaHex(palco.querySelector('canvas'));
+}
 function apriArmadio() {
   Gioco.apriArmadio({ stato: S.gioco || statoGioco(), prog: S.prog, imp: S.imp, nome: nomePet(), colore: S.imp.accento || Gioco.COLORI[0][0],
+    musica: { entra: () => S.lettore?.temaSpeciale(), esci: () => S.lettore?.fineTemaSpeciale() }, suono: t => S.lettore?.effetto(t),
     salva: scelte => { salvaImp({ armadio: scelte }); S.bit?.aggiorna(); disegnaPetMini(); },
     chiuso: () => { if (S.vista === 'bit') renderBit(); if (S.vista === 'oggi') renderOggi(); } });
 }
@@ -1505,6 +2055,9 @@ function renderBit() {
         <div class="bit-fonti">${voci.map(([n, v]) => `<div><span>${n}</span><i style="width:${percento(v, Math.max(1, ...voci.map(x => x[1])))}%"></i><b>${v}</b></div>`).join('')}</div>
       </div>
     </div>
+    <div class="card blocco"><div class="card-titolo">Evoluzioni di ${esc(pet.nome)}</div>${Gioco.timeline(st, vestitoBit(), dateEvoluzioni(st))}</div>
+    <div class="card blocco"><div class="card-titolo">Studio degli ultimi 90 giorni</div>${Gioco.heatmap(S.prog, 13)}
+      <p class="secondario piccola" style="margin-top:10px">Ogni casella è un giorno: più è piena, più hai studiato (quiz, orale, esercizi, simulazioni).</p></div>
     <div class="titolo-sezione"><h2>Traguardi</h2><span class="secondario">${ok} sbloccati su ${st.traguardi.length}.</span></div>
     <div class="traguardi">${st.traguardi.map(t => `<div class="traguardo ${t.ok ? 'ok' : ''}" title="${esc(t.descr)}">
       <div class="tg-icona">${esc(t.icona)}</div><div class="tg-nome">${esc(t.nome)}</div><div class="tg-descr">${esc(t.descr)}</div>
@@ -1517,6 +2070,7 @@ function renderBit() {
       <div><span>Laboratorio della simulazione d'esame</span><b>+400</b></div><div><span>Simulazione del quiz</span><b>+5 a risposta, +150 se superata</b></div>
       <div><span>Output indovinato (telefono)</span><b>+25</b></div><div><span>Missione del giorno</span><b>+40</b></div>
     </div><p class="secondario piccola">Ogni domanda dà XP solo per i primi cinque tentativi: ripetere all'infinito la stessa domanda non serve, studiare cose nuove sì.</p></div>`;
+  pioggiaBit();
 }
 
 /* ---------------------------------------------------------------- primo avvio */
@@ -1619,8 +2173,6 @@ function apriImpostazioni() {
         <input class="campo" data-imp="professore" value="${esc(S.imp.professore || '')}" placeholder="Cognome del docente"></div>
       <div class="imp-riga"><div><div class="imp-nome">Corso</div><div class="secondario">Se il tuo corso ha un altro nome o un canale (es. A-L).</div></div>
         <input class="campo" data-imp="corso" value="${esc(S.imp.corso || '')}" placeholder="Programmazione 2"></div>
-      <div class="imp-riga"><div><div class="imp-nome">Ateneo</div><div class="secondario">Sigla mostrata nell'intro.</div></div>
-        <input class="campo" data-imp="sigla" value="${esc(S.imp.sigla || '')}" placeholder="UNICT"></div>
 
       <div class="imp-gruppo">Aspetto</div>
       <div class="imp-riga"><div><div class="imp-nome">Tema</div><div class="secondario">Terminale è lo stile dell'app e del telefono. Automatico segue il sistema.</div></div>
@@ -1661,7 +2213,10 @@ function apriImpostazioni() {
         <div class="azioni"><button class="btn secondario piccolo" data-azione="scegli-dispensa">${ic('cartella')}Scegli la cartella della dispensa…</button>
         <button class="btn secondario piccolo" data-azione="ricarica">${ic('ricomincia')}Ricarica i contenuti</button></div></div>
       <div class="imp-riga colonna"><div class="imp-nome">Compilatore</div>
-        <div class="secondario">${S.gpp ? `g++ trovato in <code>${esc(S.gpp)}</code>` : 'g++ non trovato: ' + comeInstallareGpp()}</div></div>
+        ${S.gpp ? `<div class="secondario">g++ trovato in <code>${esc(S.gpp)}</code>. Ogni programma ha al massimo ${S.tempoEsecuzione} s
+          (${2 * S.tempoEsecuzione} s per laboratori e simulazione), 64 KB di output e 1 GB di memoria: poi viene fermato.</div>
+          <div class="azioni"><button class="btn secondario piccolo" data-azione="verifica-gpp">${ic('ricomincia')}Cerca di nuovo</button>
+          <button class="btn secondario piccolo" data-azione="scegli-gpp">${ic('cartella')}Indica g++…</button></div>` : bannerGpp()}</div>
       <div class="imp-riga colonna"><div class="imp-nome">Esercizi in VS Code</div><div id="imp-vscode"></div></div>
       <div class="imp-gruppo">Telefono</div>
       <div class="imp-riga colonna"><div class="imp-nome">Allenatore sul telefono (Android e iPhone)</div>
@@ -1674,10 +2229,15 @@ function apriImpostazioni() {
             <button class="link" data-azione="apri-telefono">${esc(linkTelefono())}</button>
           </div>
         </div>` : '<div class="secondario">La versione per telefono non è ancora stata pubblicata per questa copia dell\'app.</div>'}
-        <div class="secondario" style="margin-top:12px">Per scambiare i progressi: copia il codice qui e incollalo sul telefono (Bit → Impostazioni), oppure incolla qui il codice copiato dal telefono. Le due cronologie vengono unite: per ogni domanda vale il tentativo più recente. Il codice porta con sé anche nome, appello, docente e colore.</div>
-        <div class="azioni"><button class="btn primario piccolo" data-azione="copia-codice">${ic('confronta')}Copia il codice per il telefono</button></div>
-        <textarea class="campo area" id="imp-codice" placeholder="Incolla qui il codice copiato dal telefono (inizia con P2:)" spellcheck="false"></textarea>
-        <div class="azioni" style="margin-top:8px"><button class="btn secondario piccolo" data-azione="importa-codice">Unisci i progressi del telefono</button></div></div>
+        <div class="secondario" style="margin-top:12px">Per scambiare i progressi: inquadra il QR con il telefono, oppure copia il codice e incollalo sul telefono (Bit → Impostazioni), oppure incolla qui il codice copiato dal telefono. Le due cronologie vengono unite: per ogni domanda vale il tentativo più recente. Il codice è compresso e ha un controllo di integrità in coda: se arriva tagliato (WhatsApp, Telegram) viene rifiutato senza toccare nulla.</div>
+        <div class="azioni"><button class="btn primario piccolo" data-azione="qr-progressi">${ic('confronta')}Mostra il QR per il telefono</button>
+        <button class="btn secondario piccolo" data-azione="copia-codice">Copia il codice</button></div>
+        <div id="imp-qr"></div>
+        <textarea class="campo area" id="imp-codice" placeholder="Incolla qui il codice copiato dal telefono (inizia con P2)" spellcheck="false"></textarea>
+        <div class="azioni" style="margin-top:8px"><button class="btn secondario piccolo" data-azione="importa-codice">Unisci i progressi del telefono</button></div>
+        <div class="secondario" style="margin-top:12px">File di backup: un .json con tutti i progressi, da tenere al sicuro o da aprire sul telefono (Bit → Impostazioni → Carica un backup).</div>
+        <div class="azioni"><button class="btn secondario piccolo" data-azione="backup-salva">${ic('salva')}Salva un backup…</button>
+        <button class="btn secondario piccolo" data-azione="backup-apri">${ic('cartella')}Apri un backup…</button></div></div>
       <div class="imp-riga colonna"><div class="imp-nome">I tuoi dati</div>
         <div class="secondario">Progressi e codice sono salvati in <code>${esc(S.cartellaDati)}</code>.</div>
         <div class="azioni"><button class="btn secondario piccolo" data-azione="apri-dati">${ic('cartella')}Apri la cartella</button>
@@ -1753,6 +2313,7 @@ const AZIONI = {
   'quiz-nuovo': () => { S.q.fase = 'scelta'; renderQuiz(); },
   'quiz-modulo': d => { S.q.moduli = new Set([+d.m]); S.q.modo = 'allenamento'; S.q.fase = 'scelta'; vai('quiz'); quizInizia(); },
   'quiz-piano': () => { const p = pianoDiOggi(); S.q.moduli = new Set(p.moduli); S.q.modo = 'allenamento'; S.q.fase = 'scelta'; vai('quiz'); quizInizia(); },
+  'quiz-ripasso': () => { S.q.moduli = new Set(S.moduli); S.q.modo = 'ripasso'; S.q.num = Math.max(S.q.num, 10); S.q.fase = 'scelta'; vai('quiz'); quizInizia(); },
   'quiz-errori': () => { S.q.moduli = new Set(S.moduli); S.q.modo = 'errori'; S.q.num = Math.max(S.q.num, 10); S.q.fase = 'scelta'; vai('quiz'); quizInizia(); },
   'quiz-esame': () => { S.q.moduli = new Set(S.moduli); S.q.modo = 'esame'; S.q.fase = 'scelta'; vai('quiz'); quizInizia(); },
   'orale-modulo': d => { S.o.filtro = String(d.m); S.o.corrente = null; vai('orale'); },
@@ -1786,12 +2347,39 @@ const AZIONI = {
   'scegli-dispensa': async () => { const d = await api().scegli_dispensa(); if (d?.errore && !d.catalogo) return avviso(d.errore, 'errore'); dopoRicarica(d); },
   'ricarica': async () => dopoRicarica(await api().ricarica()),
   'apri-dati': () => api().apri_cartella_dati(),
-  'rivedi-intro': () => { chiudiFoglio(); setTimeout(mostraIntro, 250); },
+  'rivedi-intro': () => {
+    chiudiFoglio();
+    S.lettore.blocca();   // la musica dell'app si ferma e riprende solo a intro finita
+    setTimeout(() => mostraIntro().then(e => setTimeout(() => S.lettore.sblocca(), e?.codaAudio || 0)), 250);
+  },
   'tour': () => { chiudiFoglio(); setTimeout(avviaTour, 250); },
   'barra-riduci': () => cambiaPannello('barra_stretta'),
   'elenco-riduci': () => cambiaPannello('elenco_nascosto'),
   'vscode-apri': () => vscodeApri(),
   'vscode-importa': () => vscodeImporta(),
+  'formatta': () => S.c.editor?.formatta(),
+  'memoria': () => controllaMemoria(),
+  'viz-apri': () => apriVisualizzatore(),
+  'quiz-liv': d => { alternaLivello(S.q.livelli, +d.l); renderQuiz(); },
+  'orale-liv': d => { alternaLivello(S.o.livelli, +d.l); S.o.corrente = null; oraleProssima(); },
+  'es-liv': d => { alternaLivello(S.c.livelli, +d.l); disegnaLista(); },
+  'quiz-debug': () => { S.q.fase = 'debug'; renderQuiz(); },
+  'debug-esci': () => { S.debug?.distruggi(); S.debug = null; S.q.fase = 'scelta'; renderQuiz(); },
+  'lab-n': d => { S.lab.n = +d.n; renderLaboratorio(); },
+  'lab-minuti': d => { S.lab.minuti = +d.m; renderLaboratorio(); },
+  'lab-inizia': () => labInizia(),
+  'lab-scheda': d => labScheda(d.id),
+  'lab-prova': () => labProva(),
+  'lab-consegna': () => labConsegna(),
+  'lab-esci': () => labEsci(),
+  'lab-nuova': () => { S.lab = { fase: 'scelta', n: S.lab.n, minuti: S.lab.minuti }; renderLaboratorio(); },
+  'lab-soluzione': d => labSoluzione(d.id),
+  'appunti-apri': () => { S.pdf.appunti = !S.pdf.appunti; renderDispensa(); },
+  'ripasso-stampa': () => stampaRipasso(),
+  'pdf-pagina': d => mostraPagina(d.p),
+  'pdf-apri-cap': d => { const i = +d.i; S.pdf.aperti.has(i) ? S.pdf.aperti.delete(i) : S.pdf.aperti.add(i); $('#pdf-voci').innerHTML = indicePdf(); },
+  'pdf-esterno': () => api().apri_pdf_esterno(variantePdf(), S.pdf.pagina),
+  'pdf-online': () => api().apri_link(window.CONFIG.linkPdf),
   'vscode-crea': async () => {
     const r = await api().crea_vscode(true);
     if (r?.errore) return avviso(r.errore, 'errore');
@@ -1812,22 +2400,53 @@ const AZIONI = {
     setTimeout(() => $('#nuovo-nome-pet')?.select(), 30);
   },
   'copia-codice': async () => {
-    const ok = await api().copia_appunti(codiceProgressi());
+    const ok = await api().copia_appunti(await codiceProgressi());
     avviso(ok ? 'Codice copiato: incollalo sul telefono' : 'Copia non riuscita', ok ? 'ok' : 'errore');
   },
-  'importa-codice': () => {
-    try {
-      const { prog: remoto, profilo } = leggiCodiceProgressi($('#imp-codice').value);
-      delete remoto.data_esame;
-      S.prog = unisciProgressi(S.prog, remoto);
-      // il profilo del telefono riempie solo i campi ancora vuoti sul PC
-      const vuoti = Object.fromEntries(Object.entries(profilo).filter(([k, v]) => CAMPI_PROFILO.includes(k) && v && !S.imp[k]));
-      if (Object.keys(vuoti).length) { salvaImp(vuoti); applicaTema(); disegnaMenu(); aggiornaMini(); }
-      salvaProgressi();
-      $('#imp-codice').value = '';
-      avviso('Progressi del telefono uniti', 'ok');
-      if (S.vista === 'codice') disegnaLista(); else if (S.vista !== 'quiz') RENDER[S.vista]();
-    } catch (e) { avviso(e.message || 'Codice non valido', 'errore'); }
+  'importa-codice': async () => {
+    let dati;
+    try { dati = await leggiCodiceProgressi($('#imp-codice').value); }   // verificato PRIMA di toccare i progressi
+    catch (e) { return avviso(e.message || 'Codice non valido', 'errore'); }
+    $('#imp-codice').value = '';
+    unisciDaFuori(dati, 'Progressi del telefono uniti');
+  },
+  'qr-progressi': async () => {
+    const box = $('#imp-qr'); if (!box) return;
+    const codice = await codiceProgressi(), link = Sincro.linkImporta(linkTelefono(), codice);
+    const r = await api().qr_svg(link);
+    if (!r || r.errore) {
+      box.innerHTML = `<div class="banner">${ic('attenzione')}<span>I progressi sono troppi per un solo QR (${Math.round(link.length / 1024 * 10) / 10} KB). Usa «Copia il codice» o il file di backup.</span></div>`;
+      return;
+    }
+    // almeno 3 px per modulo: più fitto, la fotocamera fatica a leggerlo dallo schermo
+    const lato = Math.min(460, Math.max(220, (17 + 4 * r.versione + 6) * 3));
+    box.innerHTML = `<div class="qr-progressi"><img alt="QR con i tuoi progressi" src="${esc(r.src)}" style="width:${lato}px">
+      <div class="secondario">${linkTelefono()
+        ? 'Inquadra con la fotocamera del telefono: si apre l\'Allenatore e ti chiede se unire i progressi.<br><b>iPhone con l\'app sulla schermata Home</b>: il QR si apre in Safari, che ha una memoria separata; lì tocca «Copia il codice» e incollalo nell\'app.'
+        : 'Inquadra con un lettore di QR, copia il testo e incollalo nell\'Allenatore del telefono.'}
+        <br>${Math.round(codice.length / 1024 * 10) / 10} KB · QR versione ${r.versione}</div></div>`;
+  },
+  'backup-salva': async () => {
+    const r = await api().salva_backup(Sincro.backup(datiProgressi(), 'pc ' + S.versione), Sincro.nomeBackup());
+    if (r?.errore) avviso(r.errore, 'errore'); else if (r) avviso('Backup salvato', 'ok');
+  },
+  'backup-apri': async () => {
+    const f = await api().apri_backup(); if (!f) return;
+    if (f.errore) return avviso(f.errore, 'errore');
+    let dati;
+    try { dati = pulisciDati(await Sincro.leggiBackup(f.testo)); } catch (e) { return avviso(e.message || 'Backup non valido', 'errore'); }
+    unisciDaFuori(dati, 'Backup unito ai progressi');
+  },
+  'verifica-gpp': async () => {
+    const r = await api().verifica_gpp();
+    S.gpp = r.gpp;
+    avviso(r.gpp ? 'Compilatore trovato: ' + (r.versione || r.gpp) : 'g++ non trovato: controlla l\'installazione', r.gpp ? 'ok' : 'errore');
+    aggiornaDopoGpp();
+  },
+  'scegli-gpp': async () => {
+    const r = await api().scegli_gpp(); if (!r) return;
+    if (r.errore) return avviso(r.errore, 'errore');
+    S.gpp = r.gpp; avviso('Compilatore impostato: ' + (r.versione || r.gpp), 'ok'); aggiornaDopoGpp();
   },
   'azzera': async () => {
     if (!await chiedi({ titolo: 'Azzerare tutti i progressi?', testo: 'Quiz, orale, esercizi e simulazioni ripartono da zero. Il tuo codice resta salvato.', ok: 'Azzera', annulla: 'Annulla', pericolo: true })) return;
@@ -1868,11 +2487,11 @@ document.addEventListener('keydown', ev => {
   if (ev.ctrlKey && ev.key >= '1' && ev.key <= String(VISTE.length)) { ev.preventDefault(); return vai(VISTE[+ev.key - 1][0]); }
   if (ev.ctrlKey && !ev.shiftKey && ev.key.toLowerCase() === 'm') { ev.preventDefault(); S.lettore?.alternaMuto(); return avviso(S.lettore?.muto ? 'Audio disattivato' : 'Audio attivo'); }
   if (ev.ctrlKey && ev.key === ',') { ev.preventDefault(); return apriImpostazioni(); }
+  if (ev.ctrlKey && !ev.shiftKey && ev.key.toLowerCase() === 'k') { ev.preventDefault(); return apriComandi(); }
   if (ev.ctrlKey && !ev.shiftKey && ev.key.toLowerCase() === 'b') { ev.preventDefault(); return cambiaPannello('barra_stretta'); }
   if (ev.ctrlKey && !ev.shiftKey && ev.key.toLowerCase() === 'e' && S.vista === 'codice') { ev.preventDefault(); return cambiaPannello('elenco_nascosto'); }
   if (S.vista === 'codice') {
     if ((ev.ctrlKey && ev.key === 'Enter') || ev.key === 'F5') { ev.preventDefault(); return esegui(); }
-    if (ev.ctrlKey && ev.key.toLowerCase() === 'k') { ev.preventDefault(); return $('#es-cerca')?.focus(); }
     if (ev.ctrlKey && ev.key.toLowerCase() === 's') { ev.preventDefault(); return salvaCodice(true); }
     if (ev.ctrlKey && ev.key.toLowerCase() === 'i') { ev.preventDefault(); return vscodeImporta(); }
     return;

@@ -1,0 +1,29 @@
+% =====================================================================
+%  CORPO del volume Soluzioni dell'Eserciziario (light e dark).
+%  soluzioniNN.tex: \textbf{Esercizio N.k} + commento + \codice{} + \ingresso{} + \uscita{}
+%  (come nella dispensa). soluzioni-laboratorio.tex e soluzioni-debug.tex in fondo.
+% =====================================================================
+\begin{titlepage}
+  \centering
+  \vspace*{3cm}
+  {\Huge\bfseries Programmazione 2\par}
+  \vspace{0.6cm}
+  {\Large Eserciziario -- Soluzioni\par}
+  \vspace{1.5cm}
+  \begin{tcolorbox}[colback=blue!4!sfondo,colframe=blue!55!black,width=0.85\textwidth,title=Come usare questo volume]
+    Le soluzioni degli esercizi dall'11 al 20 di ogni modulo, delle prove di
+    laboratorio e delle sfide di debug, con il codice completo e l'\textbf{output reale}.
+    Aprilo solo dopo averci provato da solo.
+  \end{tcolorbox}
+  \vfill
+  {\large Giulio Casella\par}
+\end{titlepage}
+
+\tableofcontents
+
+\makeatletter
+\@for\modulo:={01,02,03,04,05,06,07,08,09,10,11,12,13,14}\do{\InputIfFileExists{soluzioni\modulo}{}{}}
+\makeatother
+\appendix
+\InputIfFileExists{soluzioni-laboratorio}{}{}
+\InputIfFileExists{soluzioni-debug}{}{}

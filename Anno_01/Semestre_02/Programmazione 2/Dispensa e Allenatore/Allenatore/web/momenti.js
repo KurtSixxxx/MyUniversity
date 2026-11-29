@@ -27,7 +27,7 @@ function pianoPanico(g) {
   const deboli = moduliDeboli(3), ms = deboli.map(d => d.m);
   const nomi = deboli.map(d => 'M' + d.m).join(', ');
   const sbagliate = S.cat.quiz.filter(q => S.prog.quiz[q.id]?.ultima === false).length;
-  const oraleDaFare = S.cat.orale.filter(o => (S.prog.orale[o.id]?.box || 0) < 3).length;
+  const oraleDaFare = S.cat.orale.filter(o => !Ripasso.sicura(S.prog.orale[o.id], 'orale')).length;
   return [
     { g: 3, titolo: 'Tappa i buchi', sotto: 'Solo i punti deboli: niente argomenti nuovi.', voci: [
       { k: 'a', testo: `Quiz sui tre moduli più deboli (${nomi})`, azione: 'quiz-moduli', dati: { ms: ms.join(',') }, bottone: 'Inizia' },

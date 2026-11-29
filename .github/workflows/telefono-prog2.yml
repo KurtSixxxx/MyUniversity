@@ -5,7 +5,8 @@ name: Allenatore Prog2 per telefono
 on:
   push:
     branches: [main]
-    paths: ['Anno_01/Semestre_02/Programmazione 2/Dispensa e Allenatore/docs/**']
+    paths: ['Anno_01/Semestre_02/Programmazione 2/Dispensa e Allenatore/docs/**',
+            'Anno_01/Semestre_02/Programmazione 2/Dispensa e Allenatore/Dispensa/dispensa-*.pdf']
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,6 +23,13 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      # la scheda «Dispensa» del telefono apre i PDF accanto alla pagina (application/pdf, a una
+      # pagina precisa): si scaricano da Git LFS SOLO questi due file e si copiano in docs/
+      - name: Dispensa in PDF accanto alla pagina
+        run: |
+          D="Anno_01/Semestre_02/Programmazione 2/Dispensa e Allenatore"
+          git lfs pull --include="$D/Dispensa/dispensa-light.pdf,$D/Dispensa/dispensa-dark.pdf"
+          cp "$D/Dispensa/dispensa-light.pdf" "$D/Dispensa/dispensa-dark.pdf" "$D/docs/"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

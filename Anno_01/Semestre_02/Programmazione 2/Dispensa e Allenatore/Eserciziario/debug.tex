@@ -1,0 +1,69 @@
+% =====================================================================
+%  DEBUG IN 60 SECONDI (letto anche dall'Allenatore)
+%  \begin{bug}{difficoltà}{titolo}{file}: il file è il programma con UN errore;
+%  la riga giusta e la spiegazione stanno in soluzioni-debug.tex (\riga{N}).
+% =====================================================================
+\chapter{Debug in 60 secondi}
+
+\begin{inparole}
+Ogni programma qui sotto ha \textbf{un solo errore}, di quelli che all'esame costano
+la prova: memoria liberata e poi usata, \texttt{delete} sbagliato, copia superficiale,
+ricorsione senza fine, puntatori che non cambiano. Hai un minuto: trova la riga.
+Nell'Allenatore (PC e telefono) tocchi la riga sbagliata prima che scada il tempo.
+\end{inparole}
+
+\begin{bug}{2}{Distruggere una lista}{codice/debug/b01.cpp}
+Il programma a volte stampa il messaggio, a volte si chiude di colpo. Quale riga è sbagliata?
+\end{bug}
+
+\begin{bug}{1}{Quadrati in un array dinamico}{codice/debug/b02.cpp}
+Il programma stampa i quadrati, ma scrive dove non dovrebbe. Dove?
+\end{bug}
+
+\begin{bug}{1}{Voti in un array dinamico}{codice/debug/b03.cpp}
+Compila (con un avviso), ma la memoria è liberata nel modo sbagliato. Quale riga?
+\end{bug}
+
+\begin{bug}{2}{La copia di un Vettore}{codice/debug/b04.cpp}
+Stampa 9 invece di 7, e alla fine il programma può andare in crash. Perché?
+\end{bug}
+
+\begin{bug}{3}{Inserimento in un BST}{codice/debug/b05.cpp}
+Stampa \q{albero vuoto!} anche dopo due inserimenti. Quale riga è sbagliata?
+\end{bug}
+
+\begin{bug}{1}{Il fattoriale}{codice/debug/b06.cpp}
+Il ciclo parte da 0: il programma non stampa nulla e va in stack overflow. Dove?
+\end{bug}
+
+\begin{bug}{3}{Distruggere tramite la base}{codice/debug/b07.cpp}
+Stampa solo \q{\textasciitilde Base}: 1024 byte restano allocati. Quale riga va corretta?
+\end{bug}
+
+\begin{bug}{1}{Un contatore}{codice/debug/b08.cpp}
+Il compilatore avvisa, il risultato è imprevedibile. Dove sta l'errore?
+\end{bug}
+
+\begin{bug}{2}{Enqueue in una coda}{codice/debug/b09.cpp}
+Al primo \texttt{enqueue} il programma va in crash. Quale riga?
+\end{bug}
+
+\begin{bug}{3}{Visita in profondità}{codice/debug/b10.cpp}
+La DFS non finisce mai (stack overflow). Quale riga?
+\end{bug}
+
+\begin{bug}{2}{Stampare un Punto}{codice/debug/b11.cpp}
+Questo programma \textbf{non compila}. Quale riga lo impedisce?
+\end{bug}
+
+\begin{bug}{3}{Invertire una lista}{codice/debug/b12.cpp}
+Dopo l'inversione si stampa solo \texttt{1}: gli altri nodi sono persi. Dove?
+\end{bug}
+
+\begin{bug}{2}{Assegnare una Stringa a se stessa}{codice/debug/b13.cpp}
+\texttt{a = a;} stampa spazzatura. Quale riga è il problema?
+\end{bug}
+
+\begin{bug}{2}{Ricerca binaria}{codice/debug/b14.cpp}
+Il 10 c'è, ma la funzione restituisce $-1$. Quale riga?
+\end{bug}

@@ -31,6 +31,8 @@
     [26, 'Leggenda di Prog2'],
   ];
   const titolo = L => TITOLI.filter(t => L >= t[0]).at(-1)[1];
+  /* livello di padronanza 1..5 (ripasso.js); senza ripasso.js, il vecchio box dell'orale + 1 */
+  const boxDi = (s, tipo) => window.Ripasso ? Ripasso.box(s, tipo) : (s ? Math.min(5, (s.box || 0) + (tipo === 'orale' ? 1 : 0)) : 0);
 
   /* ------------------------------------------------------------ attività del giorno */
   function registra(prog, tipo, n = 1) {
@@ -38,6 +40,10 @@
     prog.attivita = prog.attivita || {};
     const a = prog.attivita[g] || (prog.attivita[g] = {});
     a[tipo] = (a[tipo] || 0) + n;
+    // orari speciali (traguardi «Maratoneta notturno» e «Mattiniero»): n = dopo mezzanotte, a = all'alba
+    const h = new Date().getHours();
+    if (tipo !== 'm' && h < 5) a.n = (a.n || 0) + n;
+    else if (tipo !== 'm' && h >= 5 && h < 7) a.a = (a.a || 0) + n;
   }
 
   /* ------------------------------------------------------------ missioni del giorno */
@@ -79,7 +85,7 @@
       if ((s.s || 0) > 0 && s.ultima) corretti++;
     }
     let xpOrale = 0;
-    for (const s of Object.values(po)) xpOrale += (s.box || 0) * 15 + Math.min(s.n || 0, 10) * 3;
+    for (const s of Object.values(po)) xpOrale += Math.max(0, boxDi(s, 'orale') - 1) * 15 + Math.min(s.n || 0, 10) * 3;
     let xpEs = 0;
     for (const [id, s] of Object.entries(pe)) {
       const tipo = esPer[id]?.tipo || 'es';
@@ -89,6 +95,9 @@
     for (const s of Object.values(pp)) { xpPrev += s.ok ? 25 : Math.min(s.n || 0, 3) * 5; if (s.ok) indovinati++; }
     let xpSim = 0;
     for (const s of sims) xpSim += (s.giuste || 0) * 5 + (s.superato ? 150 : 0);
+    // simulazioni di laboratorio (voto in trentesimi) e sfide «Debug in 60 secondi»
+    for (const l of prog.laboratori || []) xpSim += (l.voto || 0) * 8 + (l.voto >= 18 ? 120 : 0) + (l.lode ? 100 : 0);
+    for (const s of Object.values(prog.debug || {})) xpPrev += Math.min(s.g || 0, 3) * 15;
 
     // missioni: si ricalcolano per ogni giorno registrato
     let xpMis = 0, giorniTris = 0;
@@ -136,12 +145,24 @@
     const sims = prog.simulazioni || [];
     const quiz = cat?.quiz || [], orale = cat?.orale || [], es = cat?.esercizi || [];
     const labs = es.filter(e => e.tipo === 'lab'), fattiEs = es.filter(e => e.tipo === 'es' && pe[e.id]?.fatto).length;
-    const sicure = orale.filter(o => (po[o.id]?.box || 0) >= 3).length;
+    const sicure = orale.filter(o => boxDi(po[o.id], 'orale') >= 4).length;
     const moduliQuiz = [...new Set(quiz.filter(q => q.modulo > 0).map(q => q.modulo))];
     const moduloPerfetto = moduliQuiz.some(m => { const qs = quiz.filter(q => q.modulo === m); return qs.length && qs.every(q => pq[q.id]?.ultima); });
     const migliore = sims.reduce((m, s) => Math.max(m, s.totale >= 30 ? s.giuste : 0), 0);
     const T = (id, icona, nome, descr, ok, prog = null) => ({ id, icona, nome, descr, ok: !!ok, prog });
-    return [
+    // --- dati per i traguardi delle funzioni nuove (debug, laboratorio, memoria, orari, moduli)
+    const pd = prog.debug || {}, bugRisolti = Object.values(pd).filter(x => (x.g || 0) > 0).length;
+    const bugVeloce = Object.values(pd).some(x => x.t && x.t <= 10), labs2 = prog.laboratori || [];
+    const att = prog.attivita || {}, somma = k => Object.values(att).reduce((t, a) => t + (a[k] || 0), 0);
+    const notte = Object.values(att).some(a => (a.n || 0) >= 20), alba = Object.values(att).some(a => (a.a || 0) >= 20);
+    const ripassiOrale = Object.values(po).reduce((t, x) => t + (x.n || 0), 0);
+    const consolidate = [...Object.values(pq), ...Object.values(po)].filter(x => x.v === 2 && (x.box || 0) >= 5).length;
+    const domato = m => { const qs = quiz.filter(q => q.modulo === m), ee = es.filter(e => e.modulo === m && e.tipo === 'es');
+      return qs.length > 0 && qs.every(q => pq[q.id]?.ultima) && ee.filter(e => pe[e.id]?.fatto).length >= 5; };
+    const avanzo = m => { const qs = quiz.filter(q => q.modulo === m), ee = es.filter(e => e.modulo === m && e.tipo === 'es');
+      return [qs.filter(q => pq[q.id]?.ultima).length + Math.min(5, ee.filter(e => pe[e.id]?.fatto).length), qs.length + 5]; };
+    const nBug = (cat?.debug || []).length;
+    const lista = [
       T('primo', '>_', 'Primo sangue', 'La prima risposta giusta al quiz.', st.giuste >= 1),
       T('cento', '100', 'Centurione', '100 risposte giuste al quiz.', st.giuste >= 100, [Math.min(st.giuste, 100), 100]),
       T('cinquecento', '500', 'Macchina da quiz', '500 risposte giuste al quiz.', st.giuste >= 500, [Math.min(st.giuste, 500), 500]),
@@ -167,7 +188,29 @@
       T('serie30', 'S30', 'Inarrestabile', '30 giorni di studio di fila.', st.serieMax >= 30, [Math.min(st.serieMax, 30), 30]),
       T('liv10', 'L10', 'Livello 10', 'Raggiungi il livello 10.', st.livello >= 10, [Math.min(st.livello, 10), 10]),
       T('liv20', 'L20', 'Livello 20', 'Raggiungi il livello 20.', st.livello >= 20, [Math.min(st.livello, 20), 20]),
+      // --- 17 traguardi nuovi (debug, laboratorio, memoria, orari, moduli, evoluzioni)
+      T('evoluzione', 'EVO', 'Si schiude!', 'Bit esce dall\'uovo (livello 3).', st.livello >= 3, [Math.min(st.livello, 3), 3]),
+      T('bugcacciatore', 'BUG', 'Cacciatore di bug', 'Risolvi 10 sfide «Debug in 60 secondi».', bugRisolti >= 10, [Math.min(bugRisolti, 10), 10]),
+      T('bugveloce', '<10', 'Riflessi da debugger', 'Trova la riga sbagliata in meno di 10 secondi.', bugVeloce),
+      T('bugtutti', 'ALL', 'Esorcista dei segfault', 'Risolvi tutte le sfide di debug.', nBug && bugRisolti >= nBug, [bugRisolti, nBug || 1]),
+      T('memoria', 'RAM', 'Memoria di ferro', '10 controlli della memoria senza nessuna perdita.', somma('m') >= 10, [Math.min(somma('m'), 10), 10]),
+      T('labsup', 'LB18', 'Laboratorio superato', 'Almeno 18 in una simulazione di laboratorio.', labs2.some(l => l.voto >= 18)),
+      T('lab30l', '30L', 'Primo 30L in laboratorio', '30 e lode in una simulazione di laboratorio.', labs2.some(l => l.lode)),
+      T('notturno', 'Zz', 'Maratoneta notturno', '20 risposte dopo mezzanotte nella stessa notte.', notte),
+      T('mattiniero', 'AM', 'Mattiniero', '20 risposte tra le 5 e le 7 di mattina.', alba),
+      T('liste', 'LST', 'Re delle liste', 'Modulo 11: tutti i quiz giusti e 5 esercizi fatti.', domato(11), avanzo(11)),
+      T('alberi', 'BST', 'Maestro degli alberi', 'Modulo 13: tutti i quiz giusti e 5 esercizi fatti.', domato(13), avanzo(13)),
+      T('grafi', 'BFS', 'Signore dei grafi', 'Modulo 14: tutti i quiz giusti e 5 esercizi fatti.', domato(14), avanzo(14)),
+      T('logorroico', 'BLA', 'Logorroico', '100 ripassi di domande d\'orale.', ripassiOrale >= 100, [Math.min(ripassiOrale, 100), 100]),
+      T('consolidato', 'MAX', 'Memoria a lungo termine', '30 domande arrivate al livello di padronanza 5.', consolidate >= 30, [Math.min(consolidate, 30), 30]),
+      T('serie60', 'S60', 'Leggenda della costanza', '60 giorni di studio di fila.', st.serieMax >= 60, [Math.min(st.serieMax, 60), 60]),
+      T('liv35', 'KRN', '???', 'Un traguardo segreto: continua a salire di livello.', st.livello >= 35, [Math.min(st.livello, 35), 35]),
     ];
+    const fatti = lista.filter(t => t.ok).length;
+    lista.push(T('collezionista', 'COL', 'Collezionista compulsivo', 'Sblocca 20 traguardi.', fatti >= 20, [Math.min(fatti, 20), 20]));
+    const segreto = lista.find(t => t.id === 'liv35');
+    if (segreto.ok) Object.assign(segreto, { nome: 'Kernel', descr: 'Livello 35: Bit è diventato Kernel, lo stadio segreto.' });
+    return lista;
   }
 
   /* ------------------------------------------------------------ unione dei progressi (PC <-> telefono) */
@@ -181,20 +224,25 @@
   function pulisci(p) {
     p = oggetto(p);
     const out = {};
-    for (const k of ['quiz', 'orale', 'esercizi', 'prevedi']) {
+    for (const k of ['quiz', 'orale', 'esercizi', 'prevedi', 'debug']) {
       out[k] = {};
       for (const [id, v] of Object.entries(oggetto(p[k]))) {
         if (!RE_ID.test(id)) continue;
         const r = {};
         for (const [c, x] of Object.entries(oggetto(v))) {
           if (!/^[a-z_]{1,20}$/.test(c)) continue;
-          if (c === 'data') r.data = data(x);
+          if (c === 'data' || c === 'due') r[c] = data(x);
           else if (typeof x === 'boolean' || x === null) r[c] = !!x;
           else r[c] = numero(x);
         }
         out[k][id] = r;
       }
     }
+    out.laboratori = (Array.isArray(p.laboratori) ? p.laboratori : []).slice(-200).map(l => {
+      l = oggetto(l);
+      return { data: data(l.data), voto: Math.min(30, numero(l.voto)), lode: !!l.lode, minuti: numero(l.minuti),
+        problemi: (Array.isArray(l.problemi) ? l.problemi : []).filter(x => typeof x === 'string' && /^p\d{2}$/.test(x)).slice(0, 3) };
+    });
     out.simulazioni = (Array.isArray(p.simulazioni) ? p.simulazioni : []).slice(-500).map(s => {
       s = oggetto(s);
       return { data: data(s.data), giuste: numero(s.giuste), totale: numero(s.totale), superato: !!s.superato };
@@ -213,12 +261,12 @@
   function pulisciProfilo(o) {
     o = oggetto(o);
     const out = {}, testo = (v, n) => typeof v === 'string' ? v.replace(/[<>"`]/g, '').trim().slice(0, n) : '';
-    for (const k of ['nome', 'professore', 'corso', 'sigla', 'nome_pet']) if (testo(o[k], 60)) out[k] = testo(o[k], k === 'nome_pet' ? 16 : 60);
+    for (const k of ['nome', 'professore', 'corso', 'nome_pet']) if (testo(o[k], 60)) out[k] = testo(o[k], k === 'nome_pet' ? 16 : 60);
     if (typeof o.accento === 'string' && /^#[0-9a-fA-F]{6}$/.test(o.accento)) out.accento = o.accento;
     if ([150, 300, 500, 800].includes(Number(o.obiettivo_xp))) out.obiettivo_xp = Number(o.obiettivo_xp);
     if (data(o.data_esame)) out.data_esame = o.data_esame;
     const a = oggetto(o.armadio), arm = {};
-    for (const k of ['palette', 'faccia', 'occhi', 'testa', 'collo', 'viso']) {
+    for (const k of ['palette', 'faccia', 'occhi', 'testa', 'collo', 'viso', 'mano', 'schiena', 'alone']) {
       if (a[k] === null) arm[k] = null; else if (typeof a[k] === 'string' && RE_ID.test(a[k])) arm[k] = a[k];
     }
     if (Object.keys(arm).length) out.armadio = arm;
@@ -227,8 +275,14 @@
 
   function unisci(a, b) {
     a = pulisci(a); b = pulisci(b);
-    const out = { ...a, ...b, simulazioni: [] };
-    for (const k of ['quiz', 'orale', 'esercizi', 'prevedi']) {
+    const out = { ...a, ...b, simulazioni: [], laboratori: [] };
+    const visteLab = new Set();
+    for (const l of [...(a.laboratori || []), ...(b.laboratori || [])]) {
+      const ch = [l.data, l.voto, l.minuti, l.problemi.join(',')].join('|');
+      if (!visteLab.has(ch)) { visteLab.add(ch); out.laboratori.push(l); }
+    }
+    out.laboratori.sort((p, q) => (p.data || '') < (q.data || '') ? -1 : 1);
+    for (const k of ['quiz', 'orale', 'esercizi', 'prevedi', 'debug']) {
       const x = a[k] || {}, y = b[k] || {}; out[k] = {};
       for (const id of new Set([...Object.keys(x), ...Object.keys(y)])) {
         const u = x[id], v = y[id];
@@ -236,7 +290,8 @@
         const du = u.data || '', dv = v.data || '';
         if (du !== dv) { out[k][id] = { ...(dv > du ? v : u) }; continue; }
         const r = { ...u, ...v };
-        for (const c of ['g', 's', 'n', 'box']) if (c in u || c in v) r[c] = Math.max(u[c] || 0, v[c] || 0);
+        for (const c of ['g', 's', 'n', 'box', 'v']) if (c in u || c in v) r[c] = Math.max(u[c] || 0, v[c] || 0);
+        if (u.due || v.due) r.due = (u.due || '') > (v.due || '') ? u.due : v.due;
         for (const c of ['fatto', 'visto', 'iniziato']) if (c in u || c in v) r[c] = !!(u[c] || v[c]);
         out[k][id] = r;
       }
@@ -277,6 +332,36 @@
     return [h * 60, s * 100, l * 100];
   }
   const hsl = (h, s, l) => `hsl(${h.toFixed(1)} ${s.toFixed(1)}% ${l.toFixed(1)}%)`;
+  /* ---- contrasto WCAG 2.x: luminanza relativa e rapporto (4.5 = AA testo normale, 7 = AAA) */
+  function rgbDaHsl(h, s, l) {
+    s /= 100; l /= 100;
+    const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+    return [0, 8, 4].map(n => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)))));
+  }
+  const esa = rgb => '#' + rgb.map(c => Math.max(0, Math.min(255, c)).toString(16).padStart(2, '0')).join('');
+  function luminanza(rgb) {
+    const [r, g, b] = rgb.map(c => { c /= 255; return c <= .03928 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4); });
+    return .2126 * r + .7152 * g + .0722 * b;
+  }
+  function contrasto(a, b) {
+    const x = luminanza(typeof a === 'string' ? rgbDa(a) : a), y = luminanza(typeof b === 'string' ? rgbDa(b) : b);
+    return (Math.max(x, y) + .05) / (Math.min(x, y) + .05);
+  }
+  /* stessa tinta, luminosità spostata (verso il nero se lo sfondo è chiaro, verso il bianco se è
+     scuro) finché il contrasto con lo sfondo non arriva al minimo richiesto */
+  function conContrasto(hex, sfondo, minimo = 4.5) {
+    if (contrasto(hex, sfondo) >= minimo) return hex;
+    const [h, s, l0] = hslDa(rgbDa(hex)), giu = luminanza(rgbDa(sfondo)) > .18;
+    for (let l = l0; l >= 0 && l <= 100; l += giu ? -1 : 1) {
+      const c = esa(rgbDaHsl(h, s, l));
+      if (contrasto(c, sfondo) >= minimo) return c;
+    }
+    return giu ? '#000000' : '#ffffff';
+  }
+  /* il testo da mettere SOPRA un colore pieno (pulsanti): nero o bianco, quello che si legge meglio */
+  const testoSu = hex => contrasto(hex, '#000000') >= contrasto(hex, '#ffffff') ? '#000000' : '#ffffff';
+  /* superfici dei temi chiaro e scuro di stile.css (servono per calcolare il contrasto dell'accento) */
+  const SUPERFICI = { chiaro: ['#ffffff', '#f2f2f5'], scuro: ['#17171a', '#0b0b0d'] };
   /* variabili CSS del tema «Terminale» costruite da un solo colore */
   function paletta(hex) {
     const rgb = rgbDa(hex), [h, s0] = hslDa(rgb), s = Math.min(100, s0), k = s / 100;
@@ -285,32 +370,50 @@
     return {
       '--fosforo': hex, '--fosforo-rgb': rgbs, '--fosforo-chiaro': `rgb(${chiaro.join(', ')})`,
       '--accento': hex, '--accento-2': `rgb(${chiaro.join(', ')})`, '--accento-tenue': `rgba(${rgbs}, .14)`,
-      '--testo': hsl(h, 100 * k, 89), '--testo-2': hsl(h, 39 * k, 55), '--testo-3': hsl(h, 39 * k, 30),
+      '--testo': hsl(h, 100 * k, 89),
+      // secondario ≥ 7:1 (AAA) e terziario ≥ 4.5:1 (AA) sul fondo quasi nero del terminale
+      '--testo-2': conContrasto(esa(rgbDaHsl(h, 39 * k, 55)), '#020403', 7),
+      '--testo-3': conContrasto(esa(rgbDaHsl(h, 39 * k, 34)), '#020403', 4.6),
       '--superficie': hsl(h, 70 * k, 1.4), '--superficie-2': hsl(h, 70 * k, .8),
       '--linea': `rgba(${rgbs}, .16)`, '--linea-forte': `rgba(${rgbs}, .34)`,
       '--riempi': `rgba(${rgbs}, .045)`, '--riempi-2': `rgba(${rgbs}, .085)`,
       '--seg': `rgba(${rgbs}, .05)`, '--seg-attivo': `rgba(${rgbs}, .2)`, '--bordo-card': `rgba(${rgbs}, .2)`,
-      '--riga-attiva': `rgba(${rgbs}, .06)`, '--selezione': `rgba(${rgbs}, .3)`, '--c-com': hsl(h, 41 * k, 38),
+      '--riga-attiva': `rgba(${rgbs}, .06)`, '--selezione': `rgba(${rgbs}, .3)`,
+      '--c-com': conContrasto(esa(rgbDaHsl(h, 41 * k, 40)), '#000000', 4.6), '--su-accento': testoSu(hex),
       '--bagliore': `0 0 8px rgba(${rgbs}, .45)`,
       '--ombra-alta': `0 0 0 1px rgba(${rgbs}, .3), 0 0 40px rgba(${rgbs}, .12)`,
     };
   }
-  /* terminale = true: tutta la paletta; altrimenti solo l'accento (temi chiaro/scuro) */
-  function applicaAccento(hex, terminale, radice = document.documentElement) {
-    const p = paletta(hex || COLORI[0][0]);
-    const tutte = Object.keys(paletta('#33ff99'));
+  /* terminale = true: tutta la paletta; altrimenti solo l'accento (temi chiaro/scuro), corretto
+     perché resti leggibile: un verde fosforo su bianco (1,3:1) diventa un verde scuro (≥ 4,5:1) */
+  function applicaAccento(hex, terminale, radice = document.documentElement, scuro = false) {
+    hex = /^#[0-9a-fA-F]{6}$/.test(hex || '') ? hex : COLORI[0][0];
+    const p = paletta(hex);
+    const tutte = [...Object.keys(paletta('#33ff99')), '--accento-testo', '--su-accento', '--accento-rgb'];
     for (const k of tutte) radice.style.removeProperty(k);
-    const usa = terminale ? Object.keys(p) : ['--accento-tenue', '--fosforo', '--fosforo-rgb'];
-    for (const k of usa) radice.style.setProperty(k, p[k]);
-    if (!terminale) {   // nei temi chiaro/scuro l'accento vale come colore dei pulsanti
-      radice.style.setProperty('--accento', hex);
-      radice.style.setProperty('--accento-2', hex);
+    if (terminale) for (const k of Object.keys(p)) radice.style.setProperty(k, p[k]);
+    if (!terminale) {
+      const [sup, fondo] = SUPERFICI[scuro ? 'scuro' : 'chiaro'];
+      // accento come testo/icone: ≥ 4.5:1 su superficie E sfondo; come pulsante: testo nero o bianco
+      const acc = conContrasto(conContrasto(hex, sup, 4.5), fondo, 4.5), rgb = rgbDa(acc).join(', ');
+      const [h, s, l] = hslDa(rgbDa(acc));
+      radice.style.setProperty('--accento', acc);
+      radice.style.setProperty('--accento-2', esa(rgbDaHsl(h, s, Math.max(0, Math.min(100, l + (scuro ? 7 : -7))))));
+      radice.style.setProperty('--accento-testo', acc);
+      radice.style.setProperty('--accento-rgb', rgb);
+      radice.style.setProperty('--accento-tenue', `rgba(${rgb}, ${scuro ? .2 : .12})`);
+      radice.style.setProperty('--su-accento', testoSu(acc));
+      // anche i pezzi «da terminale» (Bit, XP, livello) usano --fosforo: stesso colore leggibile
+      radice.style.setProperty('--fosforo', acc);
+      radice.style.setProperty('--fosforo-rgb', rgb);
+      radice.style.setProperty('--fosforo-chiaro', esa(rgbDaHsl(h, s, Math.max(0, Math.min(100, l + (scuro ? 10 : -10))))));
     }
   }
 
   window.Gioco = {
     oggiISO, registra, calcola, missioni, esitoMissioni,
     sogliaLivello, livelloDa, unisci, pulisci, pulisciProfilo, COLORI, paletta, applicaAccento, XP_ES,
+    contrasto, conContrasto, testoSu, boxDi,
     _util: { rgbDa, hslDa, hash, oggiISO },   // per bit.js
   };
 })();

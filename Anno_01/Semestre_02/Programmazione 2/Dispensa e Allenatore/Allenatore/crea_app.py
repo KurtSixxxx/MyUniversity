@@ -56,6 +56,8 @@ def crea_contenuti(pubblica):
         sys.exit('Dispensa non trovata: impossibile creare la copia dei contenuti.')
     for k in ('fonte', 'percorso'):
         cat.pop(k, None)
+    # test (anche nascosti) della simulazione di laboratorio: l'exe scaricato da solo deve poter correggere
+    cat['test_lab'] = {p['id']: [list(t) for t in M.test_problema(p['id'])] for p in cat.get('problemi', [])}
     contenuti = os.path.join(BUILD, 'contenuti.json')
     with io.open(contenuti, 'w', encoding='utf-8') as f:
         json.dump(cat, f, ensure_ascii=False, separators=(',', ':'))
@@ -200,6 +202,8 @@ def main_mac(pubblica):
                     '--name', NOME, '--icon', icns, '--osx-bundle-identifier', 'it.allenatoreprog2.app',
                     '--add-data', os.path.join(QUI, 'web') + sep + 'web',
                     '--add-data', contenuti + sep + '.',
+                    '--add-data', os.path.join(QUI, 'traccia_memoria.h') + sep + '.',
+                    '--hidden-import', 'segno',   # QR dei progressi (app.py, import dentro un metodo)
                     '--distpath', DIST, '--workpath', os.path.join(BUILD, 'pyinstaller'), '--specpath', BUILD,
                     os.path.join(QUI, 'app.py')], check=True)
     app = os.path.join(DIST, NOME + '.app')
@@ -260,6 +264,8 @@ def main():
                '--version-file', file_versione(),
                '--add-data', os.path.join(QUI, 'web') + sep + 'web',
                '--add-data', contenuti + sep + '.',
+                    '--add-data', os.path.join(QUI, 'traccia_memoria.h') + sep + '.',
+               '--hidden-import', 'segno',   # QR dei progressi (app.py, import dentro un metodo)
                '--add-data', os.path.join(RISORSE, 'icona.ico') + sep + '.',
                '--distpath', DIST, '--workpath', os.path.join(BUILD, 'pyinstaller'), '--specpath', BUILD,
                os.path.join(QUI, 'app.py')]

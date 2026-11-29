@@ -1,0 +1,13 @@
+\setcounter{chapter}{10}
+\chapter{Soluzioni -- Liste Concatenate}
+
+\textbf{Esercizio 11.11} -- Il nodo \texttt{sentinella} sta sullo stack e fa da «testa finta»:
+così il primo nodo della lista fusa si attacca come tutti gli altri. Alla fine si attacca in
+blocco il resto della lista non ancora finita, che è già ordinato.
+\codice{codice/m11/es11.cpp}
+\uscita{codice/m11/output/es11.txt}
+
+\textbf{Esercizio 11.12} -- Quando \texttt{veloce} arriva in fondo, \texttt{lento} è a metà.
+Partendo con \texttt{veloce = l->succ} la prima metà prende il nodo in più quando $n$ è dispari.
+\codice{codice/m11/es12.cpp}
+\uscita{codice/m11/output/es12.txt}

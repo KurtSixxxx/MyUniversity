@@ -1,0 +1,80 @@
+% =====================================================================
+%  Simulazione della PROVA DI LABORATORIO (letta anche dall'Allenatore)
+%  \begin{problema}{id}{titolo}{oop|strutture}: il main è sempre dato e legge
+%  i comandi da tastiera, così l'app corregge con più test nascosti
+%  (codice/lab/test/<id>/NN.txt, output atteso NN.out generato da verifica.py).
+% =====================================================================
+\chapter{Simulazione della prova di laboratorio}
+
+\begin{inparole}
+All'esame hai un paio d'ore, il compilatore e la documentazione, niente Internet.
+Qui ogni problema ha un \texttt{main} già scritto che legge dei comandi da tastiera:
+tu scrivi le classi. Nell'Allenatore la modalità \emph{Simulazione di laboratorio}
+estrae 2 o 3 problemi (uno di OOP o template, gli altri sulle strutture dati),
+fa partire il cronometro e alla consegna esegue il tuo programma su \textbf{più test
+nascosti}, non solo sull'esempio: il voto in trentesimi dipende da quanti ne superi.
+\end{inparole}
+
+\begin{consiglio}
+Come in aula: compila spesso, prova prima l'esempio, poi inventa tu i casi limite
+(lista vuota, un solo elemento, cancellare la testa o la coda, valori ripetuti).
+I test nascosti sono proprio quelli.
+\end{consiglio}
+
+% ---------------------------------------------------------------------
+\begin{problema}{P01}{Garage polimorfico}{oop}
+Scrivi la classe astratta \texttt{Veicolo} (targa, anno, distruttore virtuale, metodi
+virtuali puri \texttt{bollo()} e \texttt{tipo()}) e le derivate \texttt{Auto} e \texttt{Moto}:
+\begin{itemize}
+  \item bollo dell'auto: $\text{cilindrata} \cdot 0{,}12$, più 50 se l'anno è precedente al 2010;
+  \item bollo della moto: $\text{cc} \cdot 0{,}05 + 20$;
+  \item se cilindrata o cc non sono positivi il costruttore lancia \texttt{invalid\_argument}
+        con il messaggio \q{cilindrata non valida per \textit{targa}} (o \q{cc non validi per \textit{targa}}).
+\end{itemize}
+Completa poi \texttt{Garage}, un array dinamico di \texttt{Veicolo*} che \emph{possiede}
+i veicoli (li cancella lui): aggiunta con raddoppio della capacità, elenco, totale dei bolli,
+targa del bollo più alto (a parità il primo), conteggio di auto e moto con
+\texttt{dynamic\_cast}, rimozione per targa mantenendo l'ordine.
+\partenza{codice/lab/p01-start.cpp}
+Esempio di input e output:
+\ingresso{codice/lab/test/p01/01.txt}
+\uscita{codice/lab/test/p01/01.out}
+\end{problema}
+
+% ---------------------------------------------------------------------
+\begin{problema}{P02}{Il template Insieme}{oop}
+Scrivi il template di classe \texttt{Insieme<T>}: un insieme \emph{senza duplicati} su array
+dinamico che ricorda l'ordine di inserimento. Servono la Regola dei Tre (costruttore di copia
+e assegnamento \emph{profondi}), aggiunta con raddoppio della capacità, rimozione mantenendo
+l'ordine, appartenenza, unione (prima gli elementi dell'insieme, poi quelli nuovi dell'altro),
+intersezione e \texttt{operator<<} che stampa \texttt{\{1, 2, 3\}}. Il \texttt{main} lo usa con
+\texttt{int} e con \texttt{string}.
+\partenza{codice/lab/p02-start.cpp}
+Esempio di input e output:
+\ingresso{codice/lab/test/p02/01.txt}
+\uscita{codice/lab/test/p02/01.out}
+\end{problema}
+
+% ---------------------------------------------------------------------
+\begin{problema}{P03}{Lista concatenata di interi}{strutture}
+Completa la classe \texttt{Lista} (puntatori a testa e coda, numero di nodi): inserimento in
+testa e in coda, rimozione di \emph{tutte} le occorrenze di un valore, inversione in loco,
+rimozione dei duplicati (resta la prima occorrenza), stampa nel formato
+\texttt{[1 -> 2 -> 3]} e Regola dei Tre. Attenzione al puntatore alla coda dopo le rimozioni.
+\partenza{codice/lab/p03-start.cpp}
+Esempio di input e output:
+\ingresso{codice/lab/test/p03/01.txt}
+\uscita{codice/lab/test/p03/01.out}
+\end{problema}
+
+% ---------------------------------------------------------------------
+\begin{problema}{P04}{Albero binario di ricerca}{strutture}
+Completa la classe \texttt{BST} di interi: inserimento (i duplicati si rifiutano),
+cancellazione con 0, 1 o 2 figli (con due figli prende il posto il \emph{minimo del
+sottoalbero destro}), le tre visite, altezza (vuoto $-1$, solo radice $0$), minimo e massimo,
+numero di valori in un intervallo $[a,b]$ (senza visitare i sottoalberi inutili) e numero di foglie.
+\partenza{codice/lab/p04-start.cpp}
+Esempio di input e output:
+\ingresso{codice/lab/test/p04/01.txt}
+\uscita{codice/lab/test/p04/01.out}
+\end{problema}

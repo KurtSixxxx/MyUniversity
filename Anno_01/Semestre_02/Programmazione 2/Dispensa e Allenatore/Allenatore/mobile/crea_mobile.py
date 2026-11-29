@@ -44,7 +44,9 @@ dati = {
     'calendario': cat['calendario'],
     'quiz': cat['quiz'],
     'orale': cat['orale'],
-    'esercizi': [{k: e[k] for k in ('id', 'modulo', 'tipo', 'numero', 'titolo', 'difficolta', 'testo')}
+    'pdf': {'indice': (cat.get('pdf') or {}).get('indice') or []},
+    'debug': cat.get('debug', []),
+    'esercizi': [{k: e[k] for k in ('id', 'modulo', 'tipo', 'numero', 'titolo', 'difficolta', 'liv', 'testo', 'partenza')}
                  | {'soluzione': {k: e['soluzione'][k] for k in ('commento', 'files', 'input', 'output')}}
                  for e in cat['esercizi']],
 }
@@ -59,16 +61,20 @@ def sicuro_js(t):   # dentro <script>: niente chiusura del tag
 
 
 modello = leggi(os.path.join(QUI, 'modello.html'))
-for segnaposto in ('/*__DATI__*/', '/*__CONFIG__*/', '/*__GIOCO__*/', '/*__BIT__*/', '/*__MUSICA__*/', '/*__GIOCO_CSS__*/', '/*__BIT_CSS__*/', '<!--__PWA__-->'):
+for segnaposto in ('/*__DATI__*/', '/*__CONFIG__*/', '/*__RIPASSO__*/', '/*__GIOCO__*/', '/*__SINCRO__*/', '/*__BIT__*/', '/*__MUSICA__*/', '/*__GIOCO_CSS__*/', '/*__BIT_CSS__*/', '/*__STRUMENTI__*/', '/*__STRUMENTI_CSS__*/', '<!--__PWA__-->'):
     assert modello.count(segnaposto) == 1, segnaposto
 pagina = (modello
           .replace('/*__DATI__*/', json.dumps(dati, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/'))
           .replace('/*__CONFIG__*/', sicuro_js(leggi(os.path.join(WEB, 'config.js'))))
+          .replace('/*__RIPASSO__*/', sicuro_js(leggi(os.path.join(WEB, 'ripasso.js'))))
           .replace('/*__GIOCO__*/', sicuro_js(leggi(os.path.join(WEB, 'gioco.js'))))
+          .replace('/*__SINCRO__*/', sicuro_js(leggi(os.path.join(WEB, 'sincro.js'))))
           .replace('/*__BIT__*/', sicuro_js(leggi(os.path.join(WEB, 'bit.js'))))
           .replace('/*__MUSICA__*/', sicuro_js(leggi(os.path.join(WEB, 'musica.js'))))
           .replace('/*__GIOCO_CSS__*/', leggi(os.path.join(WEB, 'gioco.css')))
-          .replace('/*__BIT_CSS__*/', leggi(os.path.join(WEB, 'bit.css'))))
+          .replace('/*__BIT_CSS__*/', leggi(os.path.join(WEB, 'bit.css')))
+          .replace('/*__STRUMENTI__*/', sicuro_js(leggi(os.path.join(WEB, 'strumenti.js'))))
+          .replace('/*__STRUMENTI_CSS__*/', leggi(os.path.join(WEB, 'strumenti.css'))))
 
 if not a.pubblica:
     uscita = os.path.join(QUI, 'allenatore-iphone.html')

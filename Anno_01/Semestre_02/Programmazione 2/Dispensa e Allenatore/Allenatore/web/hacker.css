@@ -19,7 +19,7 @@
   --barra: #000000;
   --testo: #c9ffe2;
   --testo-2: #5fb88a;
-  --testo-3: #2c6447;
+  --testo-3: #3b8761;   /* ≥ 4.5:1 sul nero (prima #2c6447: 2.9:1, illeggibile) */
   --linea: rgba(51, 255, 153, .16);
   --linea-forte: rgba(51, 255, 153, .34);
   --riempi: rgba(51, 255, 153, .045);
@@ -29,8 +29,8 @@
   --accento: #33ff99;
   --accento-2: #7dffbf;
   --accento-tenue: rgba(51, 255, 153, .14);
-  --verde: #b6ff3b; --verde-testo: #b6ff3b; --verde-tenue: rgba(182, 255, 59, .13);
-  --rosso: #ff3b5c; --rosso-testo: #ff5c77; --rosso-tenue: rgba(255, 59, 92, .14);
+  --verde: #b6ff3b; --verde-testo: #b6ff3b; --verde-tenue: rgba(182, 255, 59, .13); --su-verde: #000000;
+  --rosso: #ff3b5c; --rosso-testo: #ff5c77; --rosso-tenue: rgba(255, 59, 92, .14); --su-rosso: #000000;
   --arancio: #ffb000; --arancio-testo: #ffc23d; --arancio-tenue: rgba(255, 176, 0, .14);
   --viola: #00e5ff; --viola-tenue: rgba(0, 229, 255, .14);
   --ombra: none;
@@ -40,7 +40,7 @@
   --editor-2: #000704;
   --riga-attiva: rgba(51, 255, 153, .06);
   --selezione: rgba(51, 255, 153, .3);
-  --c-kw: #00e5ff; --c-str: #ffb000; --c-com: #3a8a62; --c-num: #ff6ad5;
+  --c-kw: #00e5ff; --c-str: #ffb000; --c-com: #3c9066; --c-num: #ff6ad5;
   --c-pre: #b6ff3b; --c-tipo: #7dffd4; --c-std: #6fc8ff; --c-fn: #eaffef;
   --sfocatura: rgba(0, 0, 0, .8);
   --bagliore: 0 0 8px rgba(51, 255, 153, .45);

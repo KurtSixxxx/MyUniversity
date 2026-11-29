@@ -1,0 +1,92 @@
+/* =====================================================================
+   Allenatore Prog2 — stili degli strumenti CONDIVISI (PC e telefono)
+   Solo variabili dei temi (--testo, --superficie, --accento/--fosforo…):
+   funzionano in Terminale, Scuro e Chiaro.
+   ===================================================================== */
+
+/* ---------- difficoltà a 3 sbarre (segnale di rete) ---------- */
+.sbarre { display: inline-flex; align-items: flex-end; gap: 2px; height: 13px; vertical-align: -1px; flex: none; }
+.sbarre i { display: block; width: 4px; border-radius: 1px; background: var(--linea-forte); }
+.sbarre i:nth-child(1) { height: 5px; } .sbarre i:nth-child(2) { height: 9px; } .sbarre i:nth-child(3) { height: 13px; }
+.sbarre.l1 i:nth-child(-n+1) { background: var(--verde-testo, #1a7f37); }
+.sbarre.l2 i:nth-child(-n+2) { background: var(--arancio-testo, #bc4c00); }
+.sbarre.l3 i:nth-child(-n+3) { background: var(--rosso-testo, #cf222e); }
+.sbarre-nome { font-size: 12px; color: var(--testo-2); margin-left: 6px; }
+.filtro-liv { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip-liv { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--linea); border-radius: 999px;
+  background: none; color: var(--testo-2); font: inherit; font-size: 13px; cursor: pointer; }
+.chip-liv.attivo { border-color: var(--linea-forte); background: var(--riempi-2); color: var(--testo); }
+.chip-liv:not(.attivo) .sbarre { opacity: .45; }
+
+/* ---------- debug in 60 secondi ---------- */
+.dbg-testa { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.dbg-conta { font-size: 13px; color: var(--testo-2); }
+.dbg-scheda { border: 1px solid var(--linea); border-radius: 10px; background: var(--superficie); padding: 14px; }
+.dbg-titolo { display: flex; align-items: center; gap: 8px; }
+.dbg-titolo .spazio { flex: 1; }
+.dbg-tempo { --p: 1; position: relative; display: inline-flex; align-items: baseline; gap: 1px; font: 600 13px var(--mono); padding: 3px 10px; border-radius: 999px;
+  background: linear-gradient(90deg, var(--accento-tenue) calc(var(--p) * 100%), transparent 0); border: 1px solid var(--linea-forte); color: var(--testo); }
+.dbg-tempo b { font-size: 16px; }
+.dbg-tempo.urgente { border-color: var(--rosso); color: var(--rosso-testo); }
+.dbg-domanda { margin: 10px 0; color: var(--testo-2); }
+.dbg-codice { border: 1px solid var(--linea); border-radius: 8px; overflow-x: auto; background: var(--editor, var(--codice, var(--superficie-2))); padding: 6px 0; }
+.dbg-riga { display: flex; gap: 10px; width: 100%; min-width: max-content; border: 0; background: none; text-align: left; padding: 1px 12px 1px 0; cursor: pointer;
+  font: 13px/1.55 var(--mono); color: var(--testo); border-left: 3px solid transparent; }
+.dbg-riga:hover, .dbg-riga:focus-visible { background: var(--riempi-2); outline: none; }
+.dbg-codice.chiuso .dbg-riga { cursor: default; }
+.dbg-riga code { white-space: pre; font: inherit; background: none; padding: 0; color: inherit; }
+.dbg-n { width: 30px; text-align: right; color: var(--testo-3); flex: none; user-select: none; }
+.dbg-riga.giusta { background: var(--verde-tenue); border-left-color: var(--verde); }
+.dbg-riga.sbagliata { background: var(--rosso-tenue); border-left-color: var(--rosso); }
+.dbg-aiuto { margin: 10px 0 0; font-size: 13px; color: var(--testo-3); }
+.dbg-esito { margin-top: 12px; padding: 12px; border-radius: 8px; border: 1px solid var(--linea); }
+.dbg-esito.ok { background: var(--verde-tenue); } .dbg-esito.no { background: var(--rosso-tenue); }
+.dbg-esito.ok > b { color: var(--verde-testo); } .dbg-esito.no > b { color: var(--rosso-testo); }
+.dbg-spiega { margin-top: 8px; color: var(--testo); }
+.dbg-spiega p { margin: 0 0 6px; }
+.dbg-avanti { margin-top: 10px; border: 0; border-radius: 8px; padding: 9px 16px; font: inherit; font-weight: 600; cursor: pointer;
+  background: var(--accento, var(--fosforo)); color: var(--su-accento, #fff); }
+.dbg-vuoto { color: var(--testo-2); }
+
+/* ---------- visualizzatore stack & heap ---------- */
+.viz { display: flex; flex-direction: column; gap: 10px; }
+.viz-tipi, .viz-comandi, .viz-nav { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.viz button { border: 1px solid var(--linea-forte); background: var(--superficie); color: var(--testo); border-radius: 8px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+.viz button:hover:not(:disabled) { background: var(--riempi-2); }
+.viz button:disabled { opacity: .45; cursor: default; }
+.viz-tipi button.attivo { background: var(--accento, var(--fosforo)); color: var(--su-accento, #fff); border-color: transparent; }
+.viz-valore { width: 76px; padding: 6px 8px; border: 1px solid var(--linea-forte); border-radius: 8px; background: var(--superficie); color: var(--testo); font: 14px var(--mono); }
+.viz-tela { border: 1px solid var(--linea); border-radius: 10px; background: var(--superficie-2); overflow-x: auto; }
+.viz-svg { display: block; width: 100%; min-width: 520px; height: auto; font-family: var(--mono); }
+.viz-zona { fill: none; stroke: var(--linea); stroke-dasharray: 4 4; }
+.viz-etich { font-size: 11px; letter-spacing: .12em; fill: var(--testo-3); }
+.viz-nome { font-size: 12px; fill: var(--testo-2); }
+.viz-cella { fill: var(--superficie); stroke: var(--linea-forte); }
+.viz-val { font-size: 12px; fill: var(--testo); }
+.viz-indir { font-size: 10.5px; fill: var(--testo-3); }
+.viz-nodo rect { fill: var(--superficie); stroke: var(--testo-2); stroke-width: 1.2; }
+.viz-nodo .viz-v { font-size: 15px; font-weight: 700; fill: var(--testo); }
+.viz-nodo .viz-p { font-size: 10.5px; fill: var(--testo-2); }
+.viz-nodo.nuovo rect { stroke: var(--verde); stroke-width: 2.4; fill: var(--verde-tenue); }
+.viz-nodo.evid rect { stroke: var(--accento, var(--fosforo)); stroke-width: 2.4; }
+.viz-nodo.via rect { stroke: var(--rosso); stroke-width: 2.4; stroke-dasharray: 5 3; fill: var(--rosso-tenue); }
+.viz-freccia { fill: none; stroke: var(--testo-2); stroke-width: 1.6; }
+.viz-freccia.stack { stroke: var(--accento, var(--fosforo)); }
+.viz-punta { fill: var(--testo-2); }
+.viz-passo { border-left: 3px solid var(--accento, var(--fosforo)); padding: 4px 0 4px 12px; }
+.viz-passo code { font: 13px var(--mono); color: var(--testo); white-space: pre-wrap; }
+.viz-passo p { margin: 4px 0 8px; color: var(--testo-2); font-size: 14px; }
+
+/* ---------- appunti ---------- */
+.appunti { display: flex; flex-direction: column; gap: 8px; }
+.appunti-modulo { padding: 6px 8px; border: 1px solid var(--linea-forte); border-radius: 8px; background: var(--superficie); color: var(--testo); font: inherit; font-size: 13px; }
+.appunti-testo { min-height: 150px; resize: vertical; padding: 10px; border: 1px solid var(--linea-forte); border-radius: 8px; background: var(--superficie); color: var(--testo);
+  font: 14px/1.5 var(--font); }
+.appunti-stato { font-size: 12px; color: var(--testo-3); min-height: 16px; }
+
+/* ---------- memoria (console del PC) ---------- */
+.mem-bilancio { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-bottom: 10px; }
+.mem-bilancio div { border: 1px solid var(--linea); border-radius: 8px; padding: 8px 10px; background: var(--superficie); }
+.mem-bilancio b { display: block; font: 600 20px var(--mono); color: var(--testo); }
+.mem-bilancio span { font-size: 12px; color: var(--testo-2); }
+.mem-bilancio .male b { color: var(--rosso-testo); } .mem-bilancio .bene b { color: var(--verde-testo); }

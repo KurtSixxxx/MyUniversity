@@ -13,6 +13,10 @@ window.CONFIG = {
   // Indirizzo della versione per telefono (GitHub Pages). Vuoto = non ancora pubblicata.
   linkTelefono: 'https://kurtsixxxx.github.io/MyUniversity/',      // es. 'https://utente.github.io/allenatore-prog2/'
 
+  // La dispensa in PDF online (scheda «Dispensa» quando il PDF locale non c'è). Sul sito del
+  // telefono i PDF stanno accanto alla pagina (li copia il workflow): questo link serve alle altre copie.
+  linkPdf: 'https://media.githubusercontent.com/media/KurtSixxxx/MyUniversity/main/Anno_01/Semestre_02/Programmazione%202/Dispensa%20e%20Allenatore/Dispensa/dispensa-light.pdf',
+
   // Pagina del progetto (README, download, segnalazioni).
   linkProgetto: 'https://github.com/KurtSixxxx/MyUniversity/tree/main/Anno_01/Semestre_02/Programmazione%202/Dispensa%20e%20Allenatore',      // es. 'https://github.com/utente/allenatore-prog2'
 };
