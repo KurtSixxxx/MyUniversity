@@ -329,7 +329,8 @@ textarea.campo { min-height: 90px; font: 12px/1.4 var(--mono); resize: vertical;
 .passi { margin: 0; padding-left: 20px; font-size: 13px; color: var(--testo-2); }
 .passi li { margin: 4px 0; }
 .passi b { color: var(--testo); }
-@media (prefers-reduced-motion: reduce) { *:not(.pet-svg):not(.pet-svg *):not(.evoluzione *):not(.xp-volante):not(.livello-nuovo *):not(.compagno):not(.compagno *), *::before, *::after { animation: none !important; transition: none !important; } }
+/* animazioni ridotte: si spengono quelle decorative, non Bit, i livelli e il guardaroba (come sul PC) */
+@media (prefers-reduced-motion: reduce) { *:not(.pet-svg, .pet-svg *, .evoluzione *, .xp-volante, .livello-nuovo, .livello-nuovo *, .compagno, .compagno *, .armadio-velo, .armadio-velo *, .cinema, .cinema *), *:not(.pet-svg, .pet-svg *, .evoluzione *, .xp-volante, .livello-nuovo, .livello-nuovo *, .compagno, .compagno *, .armadio-velo, .armadio-velo *, .cinema, .cinema *)::before, *:not(.pet-svg, .pet-svg *, .evoluzione *, .xp-volante, .livello-nuovo, .livello-nuovo *, .compagno, .compagno *, .armadio-velo, .armadio-velo *, .cinema, .cinema *)::after { animation: none !important; transition: none !important; } }
 @media (min-width: 700px) { h1 { font-size: 32px; } .numero { font-size: 92px; } }
 </style>
 </head>

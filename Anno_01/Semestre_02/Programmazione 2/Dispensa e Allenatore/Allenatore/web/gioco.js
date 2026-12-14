@@ -60,11 +60,11 @@
       { k: 'o', n: 5, t: 'Ripassa 5 domande d\'orale ad alta voce' },
       { k: 'o', n: 8, t: 'Ripassa 8 domande d\'orale ad alta voce' },
     ][(h >>> 3) % 2];
-    const codice = { k: 'ep', n: 1, t: 'Completa un esercizio al PC (o indovina 3 output sul telefono)' };
+    const codice = { k: 'ep', n: 1, t: 'Completa un esercizio al PC, un pomodoro con Bit o 3 sfide brevi di codice' };
     return [quiz, orale, codice];
   }
   function valoreMissione(a, m) {
-    if (m.k === 'ep') return Math.max(a.e || 0, Math.floor((a.p || 0) / 3));
+    if (m.k === 'ep') return Math.max(a.e || 0, Math.floor((a.p || 0) / 3), a.pm || 0);
     return a[m.k] || 0;
   }
   function esitoMissioni(a, data) {
@@ -98,6 +98,10 @@
     // simulazioni di laboratorio (voto in trentesimi) e sfide «Debug in 60 secondi»
     for (const l of prog.laboratori || []) xpSim += (l.voto || 0) * 8 + (l.voto >= 18 ? 120 : 0) + (l.lode ? 100 : 0);
     for (const s of Object.values(prog.debug || {})) xpPrev += Math.min(s.g || 0, 3) * 15;
+    // «Ordina le righe» e «Completa il codice»: come il debug
+    for (const k of ['parsons', 'cloze']) for (const s of Object.values(prog[k] || {})) xpPrev += Math.min(s.g || 0, 3) * 15;
+    // pomodori completati: 40 XP l'uno
+    let xpPom = 0; for (const a of Object.values(att)) xpPom += (a.pm || 0) * 40;
 
     // missioni: si ricalcolano per ogni giorno registrato
     let xpMis = 0, giorniTris = 0;
@@ -106,7 +110,7 @@
       xpMis += fatte * XP_MISSIONE + (fatte === 3 ? XP_TRIS : 0);
       if (fatte === 3) giorniTris++;
     }
-    const xp = xpQuiz + xpOrale + xpEs + xpPrev + xpSim + xpMis;
+    const xp = xpQuiz + xpOrale + xpEs + xpPrev + xpSim + xpMis + xpPom;
     const L = livelloDa(xp);
 
     // giorni di studio: quelli registrati + le date dei progressi (anche dei dati vecchi)
@@ -120,17 +124,23 @@
     for (const x of [...giorni].sort()) { corr = prec && giornoPrima(x) === prec ? corr + 1 : 1; serieMax = Math.max(serieMax, corr); prec = x; }
     const ultimo = [...giorni].sort().at(-1) || null;
     const giorniFermo = ultimo ? Math.round((new Date(oggi + 'T12:00:00') - new Date(ultimo + 'T12:00:00')) / 86400000) : null;
+    // serie spezzata: l'ultimo giorno di studio è prima di ieri e chiudeva una serie di almeno 2 giorni
+    let seriePersa = null;
+    if (ultimo && giorniFermo >= 2) {
+      let n = 0, x = ultimo; while (giorni.has(x)) { n++; x = giornoPrima(x); }
+      if (n >= 2) seriePersa = { lunghezza: n, fine: ultimo };
+    }
 
     // XP di oggi (stima dalle attività del giorno, missioni comprese)
     const a = att[oggi] || {};
     const misOggi = esitoMissioni(a, oggi), fatteOggi = misOggi.filter(m => m.fatto).length;
     const xpOggi = (a.g || 0) * 10 + Math.max(0, (a.q || 0) - (a.g || 0)) * 2 + (a.o || 0) * 15 + (a.e || 0) * 60
-      + (a.p || 0) * 15 + (a.s || 0) * 150 + fatteOggi * XP_MISSIONE + (fatteOggi === 3 ? XP_TRIS : 0);
+      + (a.p || 0) * 15 + (a.s || 0) * 150 + (a.pm || 0) * 40 + fatteOggi * XP_MISSIONE + (fatteOggi === 3 ? XP_TRIS : 0);
 
     const stato = {
       xp, livello: L, titolo: titolo(L), base: sogliaLivello(L), prossimo: sogliaLivello(L + 1),
-      dettaglio: { quiz: xpQuiz, orale: xpOrale, esercizi: xpEs, prevedi: xpPrev, simulazioni: xpSim, missioni: xpMis },
-      serie, serieMax: Math.max(serieMax, serie), giorniStudio: giorni.size, giorniFermo, xpOggi,
+      dettaglio: { quiz: xpQuiz, orale: xpOrale, esercizi: xpEs, prevedi: xpPrev, simulazioni: xpSim, missioni: xpMis, pomodoro: xpPom },
+      serie, serieMax: Math.max(serieMax, serie), giorniStudio: giorni.size, giorniFermo, xpOggi, seriePersa,
       obiettivo: opz.obiettivo || 300, missioni: misOggi, giorniTris,
       giuste, corretti, indovinati,
       simOggi: sims.some(s => s.data === oggi && s.superato),
@@ -224,7 +234,7 @@
   function pulisci(p) {
     p = oggetto(p);
     const out = {};
-    for (const k of ['quiz', 'orale', 'esercizi', 'prevedi', 'debug']) {
+    for (const k of ['quiz', 'orale', 'esercizi', 'prevedi', 'debug', 'parsons', 'cloze']) {
       out[k] = {};
       for (const [id, v] of Object.entries(oggetto(p[k]))) {
         if (!RE_ID.test(id)) continue;
@@ -282,7 +292,7 @@
       if (!visteLab.has(ch)) { visteLab.add(ch); out.laboratori.push(l); }
     }
     out.laboratori.sort((p, q) => (p.data || '') < (q.data || '') ? -1 : 1);
-    for (const k of ['quiz', 'orale', 'esercizi', 'prevedi', 'debug']) {
+    for (const k of ['quiz', 'orale', 'esercizi', 'prevedi', 'debug', 'parsons', 'cloze']) {
       const x = a[k] || {}, y = b[k] || {}; out[k] = {};
       for (const id of new Set([...Object.keys(x), ...Object.keys(y)])) {
         const u = x[id], v = y[id];

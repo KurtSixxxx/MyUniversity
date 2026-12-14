@@ -30,7 +30,7 @@ import threading
 import time
 
 APP_NOME = 'Allenatore Prog2'
-APP_VERSIONE = '3.6'
+APP_VERSIONE = '3.8'
 CONGELATO = getattr(sys, 'frozen', False)
 # Tutti i percorsi partono dal file del programma, MAI dalla cartella corrente (cwd):
 # l'app può essere avviata da un collegamento, da un terminale qualsiasi o dal Finder.
@@ -1745,6 +1745,161 @@ def nome_cartella_modulo(cat, n):
     return 'M%02d %s' % (n, t)
 
 
+
+# ---------------------------------------------------------------- consegne spiegate (file di VS Code)
+# Ogni voce: (espressione regolare cercata nella traccia, spiegazione del TERMINE).
+# Spiegano cosa la traccia chiede che esista, mai come si scrive: niente passi logici.
+GLOSSARIO = [
+    (r'\bclass[ei]?\b|\bclasse\b', 'classe', 'un tipo nuovo che metti insieme tu: dati (attributi) più le funzioni che li usano (metodi). Nel main ne crei degli oggetti.'),
+    (r'\battribut', 'attributo', 'una variabile che sta DENTRO ogni oggetto della classe (ogni oggetto ha la sua copia). Se la traccia dice «privati», vanno sotto private:.'),
+    (r'\bpriva', 'private / privato', 'accessibile solo dai metodi della classe stessa: il main non può leggerli né scriverli direttamente (darebbe errore di compilazione).'),
+    (r'\bmetod', 'metodo', 'una funzione che appartiene alla classe e si chiama su un oggetto: oggetto.metodo(...).'),
+    (r'\bcostruttor', 'costruttore', 'il metodo speciale con lo stesso nome della classe, senza tipo di ritorno, che parte da solo quando l\'oggetto nasce. «Con due parametri» = i valori arrivano tra le parentesi quando crei l\'oggetto.'),
+    (r'costruttore di copia|copy constructor', 'costruttore di copia', 'il costruttore che riceve un oggetto dello stesso tipo (const Classe&) e ne crea uno nuovo uguale ma indipendente.'),
+    (r'\bdistruttor', 'distruttore', 'il metodo ~NomeClasse() che parte da solo quando l\'oggetto muore: è lì che si restituisce la memoria presa con new.'),
+    (r'\bsetter\b|\bset[A-Z]', 'setter', 'un metodo che CAMBIA un attributo privato dall\'esterno (setX(valore)); spesso controlla che il valore sia accettabile.'),
+    (r'\bgetter\b|\bget[A-Z]', 'getter', 'un metodo che RESTITUISCE il valore di un attributo privato senza modificarlo (di solito è const).'),
+    (r'\bconst\b', 'const', 'sul parametro: la funzione promette di non modificarlo; dopo le parentesi di un metodo: il metodo non modifica l\'oggetto.'),
+    (r'\bstatic', 'static', 'su un attributo: una sola copia condivisa da tutti gli oggetti; su un metodo: si chiama sulla classe (Classe::metodo()) senza bisogno di un oggetto.'),
+    (r'lista di inizializzazione|nella lista', 'lista di inizializzazione', 'la parte del costruttore dopo i due punti, prima del corpo: Classe(...) : a(..), b(..) { }. Gli attributi vengono inizializzati lì.'),
+    (r'\boverloading|sovraccaric', 'overloading', 'più funzioni con lo STESSO nome ma parametri diversi: il compilatore sceglie quale chiamare guardando gli argomenti.'),
+    (r'operator\s*<<|operatore di stampa', 'operator<<', 'serve a poter scrivere cout << oggetto; deve restituire lo stream (ostream&) così si possono concatenare più <<.'),
+    (r'operator\s*\[\]', 'operator[]', 'fa funzionare la sintassi oggetto[i] sulla tua classe, come su un array.'),
+    (r'operator\s*=(?!=)|operatore di assegnamento', 'operator=', 'l\'assegnamento a = b tra due oggetti GIÀ esistenti (diverso dal costruttore di copia, che crea un oggetto nuovo).'),
+    (r'operator\s*==', 'operator==', 'definisce quando due oggetti della tua classe sono da considerare «uguali».'),
+    (r'regola dei tre', 'Regola dei Tre', 'se la classe possiede memoria presa con new, servono insieme distruttore, costruttore di copia e operator=.'),
+    (r'copia profonda|deep copy', 'copia profonda', 'la copia ha la SUA memoria con gli stessi valori: modificare la copia non tocca l\'originale.'),
+    (r'\btemplate', 'template', 'codice scritto una volta per un tipo generico T: il compilatore lo ricrea per ogni tipo con cui lo usi (Lista<int>, Lista<string>...).'),
+    (r'\bnew\b|dinamic', 'allocazione dinamica (new)', 'memoria chiesta durante l\'esecuzione, nello heap: resta finché non la restituisci tu con delete (delete[] per gli array).'),
+    (r'\bpuntator', 'puntatore', 'una variabile che contiene un indirizzo di memoria; *p è la cosa puntata, p->campo il campo della cosa puntata.'),
+    (r'\breference\b|riferimento|[A-Za-z>]&[ )]', 'reference (&)', 'un secondo nome per una variabile già esistente: passare per reference permette alla funzione di modificare l\'originale (o di non copiarlo, se const).'),
+    (r'\barray\b|\bvettore\b', 'array', 'una fila di elementi dello stesso tipo, uno dopo l\'altro, indici da 0 a n-1.'),
+    (r'\bnodo\b|\bnodi\b|\bNodo\b', 'nodo', 'il «vagone» di una struttura collegata: contiene un valore e uno o più puntatori ai nodi vicini.'),
+    (r'lista concatenata|\bLista\b|\bnodi\b|liste? (doppi|semplic|circolar)', 'lista concatenata', 'una catena di nodi in cui ognuno conosce il successivo; la lista ricorda almeno la testa (il primo nodo).'),
+    (r'\btesta\b', 'testa', 'il primo nodo della lista (o il puntatore a esso). Lista vuota = testa nulla (nullptr).'),
+    (r'\bcoda\b|\bCoda\b', 'coda', 'in una lista: l\'ultimo nodo. Come struttura dati (queue): si inserisce da un lato e si estrae dall\'altro, il primo entrato è il primo a uscire (FIFO).'),
+    (r'\bpila\b|\bPila\b|\bstack\b|\bpush\b|\bpop\b', 'pila (stack)', 'struttura in cui si aggiunge (push) e si toglie (pop) sempre dalla cima: l\'ultimo entrato è il primo a uscire (LIFO). top = guardare la cima senza togliere.'),
+    (r'\bBST\b|albero binario di ricerca', 'BST', 'albero binario in cui, per ogni nodo, i valori a sinistra sono minori e quelli a destra maggiori (o uguali, se la traccia lo dice).'),
+    (r'\balber', 'albero binario', 'struttura di nodi in cui ognuno ha al più due figli (sinistro e destro); la radice è il nodo in cima.'),
+    (r'in-?order|simmetric', 'visita in-order', 'visita: sottoalbero sinistro, nodo, sottoalbero destro. In un BST stampa i valori in ordine crescente.'),
+    (r'pre-?order|anticipat', 'visita pre-order', 'visita: prima il nodo, poi sinistro, poi destro.'),
+    (r'post-?order|posticipat', 'visita post-order', 'visita: prima sinistro e destro, il nodo per ultimo.'),
+    (r'\baltezza\b', 'altezza', 'il numero di livelli dell\'albero lungo il cammino più lungo dalla radice a una foglia (controlla nella traccia se l\'albero vuoto o la sola radice contano 0 o 1).'),
+    (r'\bfoglia|\bfoglie', 'foglia', 'un nodo senza figli.'),
+    (r'\bgraf', 'grafo', 'un insieme di nodi (vertici) collegati da archi; gli archi possono avere una direzione (grafo orientato) o un peso.'),
+    (r'matrice di adiacenza', 'matrice di adiacenza', 'tabella n×n in cui la casella [i][j] dice se c\'è un arco dal vertice i al vertice j.'),
+    (r'liste? di adiacenza', 'liste di adiacenza', 'per ogni vertice, la lista dei vertici raggiungibili con un arco.'),
+    (r'\bBFS\b|in ampiezza', 'BFS', 'visita in ampiezza: prima i vicini diretti, poi i vicini dei vicini, livello per livello.'),
+    (r'\bDFS\b|in profondità', 'DFS', 'visita in profondità: si va avanti finché si può, poi si torna indietro.'),
+    (r'ricors', 'funzione ricorsiva', 'una funzione che chiama se stessa su un problema più piccolo; deve avere un caso base in cui si ferma.'),
+    (r'eredit|deriv|sottoclass', 'ereditarietà', 'una classe derivata (class B : public A) riceve gli attributi e i metodi della classe base e può aggiungerne o ridefinirne.'),
+    (r'\bvirtual|virtuale', 'metodo virtuale', 'un metodo che le derivate possono ridefinire; chiamato tramite un puntatore alla base, esegue la versione dell\'oggetto vero.'),
+    (r'virtuale pur|astratt|= ?0', 'classe astratta', 'una classe con almeno un metodo virtuale puro (= 0): non se ne possono creare oggetti, serve da modello per le derivate.'),
+    (r'polimorf', 'polimorfismo', 'usare oggetti di classi diverse attraverso lo stesso puntatore (o reference) alla classe base, ognuno con il proprio comportamento.'),
+    (r'dynamic_cast', 'dynamic_cast', 'conversione controllata da puntatore alla base a puntatore a una derivata: se l\'oggetto non è di quel tipo, il risultato è nullptr.'),
+    (r'typeid', 'typeid', 'dà il tipo reale di un oggetto durante l\'esecuzione (si confronta con typeid(Classe)).'),
+    (r'eccezion|\bthrow\b|\btry\b|\bcatch\b', 'eccezione', 'un errore che si «lancia» con throw e si «cattura» con try { } catch (...) { }; se nessuno la cattura il programma termina.'),
+    (r'\bsrand\b|\brand\b|casual', 'numeri casuali (rand)', 'rand() dà un intero pseudo-casuale; srand(seme) fissa da dove parte la sequenza: con lo stesso seme esce sempre la stessa sequenza.'),
+    (r'ordin', 'ordinare', 'mettere gli elementi in ordine (crescente se non è detto altro); controlla nella traccia rispetto a quale campo.'),
+    (r'ricerca binaria|dicotom', 'ricerca binaria', 'cerca in un array GIÀ ordinato guardando il centro e scartando metà ogni volta.'),
+    (r'\bcomplessit|\bO\(', 'complessità', 'quanti passi fa l\'algoritmo al crescere dei dati (O(n), O(n²), ...). Se la traccia la chiede, va rispettata, non basta che il risultato sia giusto.'),
+    (r'namespace', 'namespace', 'un «cognome» per i nomi: nomeSpazio::funzione distingue due funzioni con lo stesso nome.'),
+    (r'getline', 'getline', 'legge un\'intera riga di testo (spazi compresi), a differenza di cin >> che si ferma al primo spazio.'),
+    (r'stringstream', 'stringstream', 'uno stream che legge da (o scrive su) una string invece che da tastiera o schermo.'),
+    (r'\bstampa|\bstampare|\bstampi\b', 'stampare', 'scrivere sullo schermo con cout. Se la traccia mostra un formato (parentesi, virgole, a capo), va riprodotto uguale.'),
+    (r'\blegge|\bleggere|da tastiera|da input', 'leggere da input', 'il programma riceve i dati con cin; per provarlo usa il task «con l\'input di prova» (Ctrl+Shift+P → Run Task).'),
+    (r'restituisc|ritorna', 'restituire', 'il valore che la funzione dà indietro con return (il tipo è quello scritto prima del nome della funzione); è diverso da stamparlo.'),
+    (r'\[\s*\w+\s*,\s*\w+\s*\]', 'intervallo [a, b]', 'tutti i valori x con a <= x <= b: gli estremi sono COMPRESI (a meno che la traccia dica diversamente).'),
+    (r'k-esim', 'k-esimo', 'l\'elemento in posizione k contando da 1 (il 1-esimo è il primo, il più piccolo se si parla di ordine): controlla nell\'output d\'esempio.'),
+    (r'sottoalber', 'sottoalbero', 'un nodo con tutti i suoi discendenti: è a sua volta un albero (può anche essere vuoto).'),
+    (r'in loco|in-place|in place', 'in loco', 'senza copiare la struttura e senza creare nodi nuovi: si cambiano solo i collegamenti (o i valori) che ci sono già.'),
+    (r'O\(1\)', 'O(1)', 'tempo costante: il numero di passi non deve dipendere da quanti elementi ci sono (quindi niente scorrimento di tutta la struttura).'),
+    (r'= ?delete', '= delete', 'dichiara una funzione «vietata»: chi prova a usarla ottiene un errore di compilazione.'),
+    (r'puntatore a funzione|\(\*\w+\)\(', 'puntatore a funzione', 'un parametro che riceve una funzione da chiamare: si passa il nome della funzione senza parentesi.'),
+]
+
+
+def _frasi(testo):
+    """Divide un paragrafo in frasi, senza spezzare numeri (2.5), chiamate (p.x) o abbreviazioni."""
+    pezzi = re.split(r'(?<=[.;!?])\s+(?=[A-ZÀ-ÚÈÉ«(\"])', testo)
+    return [p.strip() for p in pezzi if p.strip()]
+
+
+def spiegazione_consegna(e):
+    """Righe (senza //) che spiegano la consegna: richieste numerate, nomi da usare, glossario,
+    output atteso. Mai il procedimento: solo cosa si chiede."""
+    import textwrap
+    testo, blocchi = html_a_testo(e['testo'])
+    w = lambda r, rientro='    ', seguito='       ': textwrap.wrap(r, LARGHEZZA, initial_indent=rientro, subsequent_indent=seguito,
+                                                                break_long_words=False, break_on_hyphens=False)
+    out = ['-' * 30 + ' LA CONSEGNA SPIEGATA ' + '-' * 30, '']
+
+    # 1. richieste numerate (solo il testo, i blocchi di codice restano nella consegna sopra)
+    richieste = []
+    for par in re.split(r'\n\s*\n', testo):
+        par = re.sub(r'\s+', ' ', par.replace('\x06', '').replace('\x07', '')).strip()
+        if not par or re.fullmatch(r'\x05\d+\x05', par):
+            continue
+        par = re.sub(r'\x05\d+\x05', '(vedi il codice sopra)', par)
+        richieste += _frasi(par)
+    if richieste:
+        out += ['COSA TI CHIEDE, UNA COSA ALLA VOLTA (spunta ogni punto quando il tuo programma lo fa):']
+        for i, r in enumerate(richieste, 1):
+            out += w('[%2d] %s' % (i, r), '    ', '         ')
+        out += ['']
+
+    # 2. nomi che compaiono in codice nella traccia: vanno scritti identici
+    nomi = []
+    for n in re.findall(r'<code>(.*?)</code>', e['testo'] or '', flags=re.S):
+        n = html.unescape(re.sub(r'<[^>]+>', '', n)).strip()
+        if n and n not in nomi and len(n) <= 60:
+            nomi.append(n)
+    if nomi:
+        out += ['NOMI DA USARE IDENTICI (maiuscole, parametri e tipi compresi):']
+        out += w(', '.join(nomi))
+        out += ['    Se un nome è scritto con i parametri, la firma del tuo metodo deve essere quella.', '']
+
+    # 3. glossario: solo i termini presenti in questa traccia
+    sorgente = testo + ' ' + ' '.join(blocchi) + ' ' + e.get('titolo', '')
+    visti, gloss = set(), []
+    for rx, nome, spiega in GLOSSARIO:
+        if nome not in visti and re.search(rx, sorgente, flags=re.I if not re.search(r'[A-Z]', rx.replace('\\b', '')) else 0):
+            visti.add(nome)
+            gloss.append((nome, spiega))
+    if gloss:
+        out += ['PAROLE DELLA TRACCIA, SPIEGATE (cosa significano, non come si fanno):']
+        for nome, spiega in gloss[:12]:
+            out += w('- %s: %s' % (nome, spiega), '    ', '      ')
+        out += ['']
+
+    # 4. che cosa deve succedere: input e output della soluzione
+    sol = e.get('soluzione') or {}
+    if sol.get('output'):
+        uscita = sol['output'].rstrip('\n').split('\n')
+        out += ['COME CAPISCI DI AVERE FINITO: con ' + ('l\'input di prova' if sol.get('input') else 'il main che scrivi tu')
+                + ', il programma della soluzione stampa questo:']
+        out += ['    | ' + r for r in uscita[:22]]
+        if len(uscita) > 22:
+            out += ['    | ... (altre %d righe: le vedi nella scheda «Confronto» dell\'app)' % (len(uscita) - 22)]
+        out += w('Le frasi e gli spazi possono essere diversi se la traccia non li impone; i VALORI devono tornare. '
+                 'Se usi rand() o typeid i numeri e i nomi possono cambiare.', '    ', '    ') + ['']
+    elif not sol.get('input'):
+        out += ['COME CAPISCI DI AVERE FINITO: la traccia non ha un output fisso. Scrivi nel main delle prove',
+                'che mostrino ogni richiesta qui sopra funzionante (stampa prima e dopo ogni operazione).', '']
+
+    # 5. avvertenze legate al tipo di esercizio
+    avvisi = []
+    if e.get('tipo') == 'lab' or e.get('tipo') == 'esame':
+        avvisi.append('È un laboratorio: gli step vanno fatti in ordine e il programma deve compilare alla fine di OGNI step.')
+    if e.get('tipo') == 'pattern':
+        avvisi.append('È un pattern: l\'obiettivo è riscriverlo a memoria, senza guardare la dispensa.')
+    if (e.get('modulo') or 0) >= 11 or e.get('tipo') in ('lab', 'esame'):
+        avvisi.append('Niente STL (vector, list, stack, queue, algorithm): le strutture si scrivono da zero con new e delete.')
+    avvisi.append('Compila spesso (Ctrl+Shift+B) e leggi anche gli avvisi (warning): spesso indicano un errore vero.')
+    out += ['ATTENZIONE:'] + [r for a in avvisi for r in w('- ' + a, '    ', '      ')] + ['']
+    return out
+
+
 def contenuto_file_vscode(cat, e):
     sol = e['soluzione']
     tipo = {'lab': 'Laboratorio a step', 'pattern': 'Pattern da riscrivere a memoria',
@@ -1756,6 +1911,7 @@ def contenuto_file_vscode(cat, e):
     if sol.get('input'):
         c += ['INPUT DI PROVA (da tastiera; il task «con l\'input di prova» lo inserisce da solo):']
         c += ['    ' + r for r in sol['input'].rstrip('\n').split('\n')] + ['']
+    c += spiegazione_consegna(e)
     c += ['COME CONSEGNARE: Ctrl+Shift+B compila ed esegue. Quando funziona, nell\'Allenatore',
           'apri questo esercizio e premi «Importa da VS Code» (oppure Ctrl+A, Ctrl+C e incolla).',
           'L\'output atteso è nella scheda «Confronto» dell\'app.']

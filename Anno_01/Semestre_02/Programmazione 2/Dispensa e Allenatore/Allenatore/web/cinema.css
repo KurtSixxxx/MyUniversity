@@ -1,0 +1,203 @@
+/* =====================================================================
+   Scene animate (cinema.js): livello, evoluzione, rabbia, scanner del vestito.
+   Escluse dalla regola «animazioni ridotte» (sono parte del gioco).
+   ===================================================================== */
+.cinema { position: fixed; inset: 0; z-index: 9800; background: rgba(0, 0, 0, .94); color: var(--fosforo, #33ff99); overflow: hidden;
+  font: 14px/1.45 "Cascadia Mono", Consolas, monospace; cursor: default; animation: cn-entra .35s ease; transition: opacity .45s, filter .45s; user-select: none; }
+.cinema.via { opacity: 0; filter: blur(6px) brightness(1.8); }
+@keyframes cn-entra { from { opacity: 0; } }
+.cinema canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cinema::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(to bottom, transparent 0, transparent 2px, rgba(0, 0, 0, .25) 3px), radial-gradient(ellipse at center, transparent 45%, rgba(0, 0, 0, .85) 100%); }
+.cn-log { position: absolute; left: 40px; top: 32px; white-space: pre; font-size: 12.5px; color: color-mix(in srgb, var(--fosforo) 70%, black); text-shadow: 0 0 6px rgba(var(--fosforo-rgb), .5); z-index: 1; }
+.cn-centro { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; z-index: 1; text-align: center; }
+.cn-scritta { font-size: min(16px, 1.6vw); color: color-mix(in srgb, var(--fosforo) 55%, white); filter: drop-shadow(0 0 6px rgba(var(--fosforo-rgb), .8)); }
+.cn-numero { font-size: min(34px, 3.4vw); color: #fff7d1; opacity: 0; filter: drop-shadow(0 0 8px #ffd447) drop-shadow(0 0 30px rgba(var(--fosforo-rgb), .9)); }
+.cn-numero.timbro { animation: cn-timbro .6s cubic-bezier(.2, 1.7, .4, 1) forwards; }
+@keyframes cn-timbro { 0% { opacity: 0; transform: scale(3) rotate(-6deg); filter: blur(8px); } 55% { opacity: 1; transform: scale(.9) rotate(1deg); }
+  100% { opacity: 1; transform: none; } }
+.cn-titolo { min-height: 1.4em; font-size: 20px; letter-spacing: .18em; text-transform: uppercase; color: var(--fosforo); text-shadow: 0 0 12px rgba(var(--fosforo-rgb), .8); }
+.cn-barra { position: relative; width: min(420px, 80vw); height: 10px; border: 1px solid rgba(var(--fosforo-rgb), .6); opacity: 0; transition: opacity .3s; }
+.cn-barra.vis { opacity: 1; }
+.cn-barra i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--fosforo); box-shadow: 0 0 14px var(--fosforo); transition: width 1.4s cubic-bezier(.2, .8, .2, 1); }
+.cn-barra span { position: absolute; top: 14px; left: 0; right: 0; font-size: 11px; letter-spacing: .12em; color: color-mix(in srgb, var(--fosforo) 55%, black); }
+.cn-palco { position: relative; display: grid; place-items: center; width: 200px; height: 200px; margin-top: 18px; opacity: 0; transform: translateY(40px) scale(.6); }
+.cn-palco.vis { animation: cn-sale .55s cubic-bezier(.2, 1.5, .4, 1) forwards; }
+@keyframes cn-sale { to { opacity: 1; transform: none; } }
+.cn-palco .cn-bit { grid-area: 1 / 1; }
+.cn-palco .cn-bit .pet-svg { width: 180px; height: 180px; }
+.cn-palco .cn-bit.nuovo { opacity: 0; }
+.cn-palco.festa .cn-bit { animation: cn-salti .6s ease-in-out .5s 3; }
+@keyframes cn-salti { 0%, 100% { transform: none; } 40% { transform: translateY(-34px) scaleY(1.06); } 70% { transform: translateY(0) scaleY(.92); } }
+/* evoluzione: sagoma bianca luminosa che alterna vecchio e nuovo */
+.cn-palco.evolve .cn-bit { filter: brightness(0) invert(1) drop-shadow(0 0 14px #fff) drop-shadow(0 0 30px rgba(var(--fosforo-rgb), 1)); }
+.cn-palco.evolve .cn-bit .pet-svg { animation: none !important; }
+.cn-palco.mostra-nuovo .cn-bit:not(.nuovo) { opacity: 0; } .cn-palco.mostra-nuovo .cn-bit.nuovo { opacity: 1; }
+.cn-palco.evoluto .cn-bit.nuovo { animation: cn-rivela 1.1s ease-out forwards; }
+@keyframes cn-rivela { 0% { filter: brightness(6) drop-shadow(0 0 30px #fff); transform: scale(1.35); } 100% { filter: drop-shadow(0 0 18px rgba(var(--fosforo-rgb), .8)); transform: none; } }
+.cn-nota { min-height: 1.5em; max-width: 560px; font-size: 14px; color: color-mix(in srgb, var(--fosforo) 25%, white); }
+.cn-flash { position: absolute; inset: 0; background: color-mix(in srgb, var(--fosforo) 40%, white); opacity: 0; pointer-events: none; z-index: 2; }
+.cn-flash.vai { animation: cn-flash .7s ease-out; }
+.cn-flash.bianco { background: #fff; }
+.cn-flash.rosso { background: #ff1f3d; }
+@keyframes cn-flash { 0% { opacity: .85; } 100% { opacity: 0; } }
+.cn-continua { position: absolute; bottom: 26px; left: 0; right: 0; text-align: center; font-size: 12px; letter-spacing: .25em; color: color-mix(in srgb, var(--fosforo) 55%, black);
+  opacity: 0; z-index: 2; }
+.cn-continua.vis { opacity: 1; animation: cn-lampeggia 1.2s steps(1) infinite; }
+@keyframes cn-lampeggia { 50% { opacity: .35; } }
+.cinema.scossa .cn-centro { animation: cn-scossa .45s linear; }
+@keyframes cn-scossa { 10% { transform: translate(-10px, 4px); } 25% { transform: translate(9px, -6px); } 40% { transform: translate(-6px, 5px); } 60% { transform: translate(5px, -2px); } 80% { transform: translate(-2px, 1px); } }
+
+/* ---------- rabbia ---------- */
+.cinema.rabbia { background: radial-gradient(circle at 50% 45%, rgba(120, 0, 20, .55), rgba(0, 0, 0, .95) 65%); color: #ff3b5c; }
+.cinema.rabbia .cn-scritta { color: #ff3b5c; filter: drop-shadow(0 0 8px #ff1f3d) drop-shadow(0 0 26px rgba(255, 30, 60, .7)); font-size: min(15px, 1.5vw); }
+.cinema.rabbia .cn-titolo { color: #ffb3c0; text-shadow: 0 0 12px #ff1f3d; letter-spacing: .08em; text-transform: none; }
+.cinema.rabbia .cn-nota { color: #ffd6dc; }
+.cinema.rabbia .cn-continua { color: #ff8a9a; }
+.cinema.rabbia .cn-palco { opacity: 1; transform: none; }
+.cn-palco.furia .cn-bit { animation: cn-furia .09s linear infinite; filter: drop-shadow(0 0 16px #ff1f3d) saturate(1.4) hue-rotate(-20deg); }
+@keyframes cn-furia { 0% { transform: translate(-3px, 1px) rotate(-2deg); } 50% { transform: translate(3px, -1px) rotate(2deg); } 100% { transform: translate(-3px, 1px) rotate(-2deg); } }
+.cn-fumo { position: absolute; top: -10px; left: 50%; width: 180px; height: 60px; transform: translateX(-50%); pointer-events: none;
+  background: radial-gradient(circle at 20% 70%, rgba(200, 200, 200, .5) 0 10px, transparent 11px), radial-gradient(circle at 80% 70%, rgba(200, 200, 200, .5) 0 10px, transparent 11px);
+  animation: cn-fumo 1s ease-out infinite; }
+@keyframes cn-fumo { 0% { opacity: .9; transform: translateX(-50%) translateY(10px) scale(.6); } 100% { opacity: 0; transform: translateX(-50%) translateY(-30px) scale(1.4); } }
+.cinema.scossa-forte .cn-centro { animation: cn-scossa .3s linear 3; }
+
+/* ---------- scanner del cambio d'abito ---------- */
+.cn-scanner { position: relative; display: grid; }
+.cn-scanner > .cs-strato { grid-area: 1 / 1; }
+.cn-scanner > .cs-strato.prima { clip-path: inset(var(--scan, 0%) 0 0 0); filter: saturate(.4) brightness(.8); }
+.cn-scanner > .cs-strato.dopo { clip-path: inset(0 0 calc(100% - var(--scan, 0%)) 0); filter: drop-shadow(0 0 8px rgba(var(--fosforo-rgb), .9)) brightness(1.25); }
+.cn-scanner > .cs-raggio { position: absolute; left: -12%; right: -12%; top: var(--scan, 0%); height: 3px; transform: translateY(-1px); pointer-events: none;
+  background: #fff; box-shadow: 0 0 10px #fff, 0 0 24px var(--fosforo), 0 0 50px var(--fosforo); }
+.cn-scanner > .cs-scintille { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.cs-posa .pet-svg { animation: cs-posa .9s cubic-bezier(.2, 1.4, .4, 1) !important; }
+@keyframes cs-posa { 0% { transform: scale(1.15); filter: brightness(1.8); } 35% { transform: scaleX(-1) scale(1.05); } 70% { transform: scaleX(1) translateY(-10px); } 100% { transform: none; filter: none; } }
+
+/* ---------- flash colorati ---------- */
+.cn-flash.oro { background: #ffd447; }
+.cn-flash.arancio { background: #ff8a00; }
+
+/* ---------- traguardo: medaglia d'oro ---------- */
+.cinema.trofeo { background: radial-gradient(circle at 50% 40%, rgba(90, 65, 0, .45), rgba(0, 0, 0, .95) 60%); }
+.cinema.trofeo .cn-scritta { color: #ffe27a; filter: drop-shadow(0 0 8px #ffb800) drop-shadow(0 0 24px rgba(255, 190, 0, .6)); }
+.cinema.trofeo .cn-titolo { color: #fff3c4; text-shadow: 0 0 12px #ffb800; }
+.tr-medaglia { position: relative; width: 150px; height: 190px; perspective: 600px; opacity: 0; }
+.tr-medaglia.cade { animation: tr-cade 1.08s cubic-bezier(.3, .1, .5, 1) forwards; }
+@keyframes tr-cade { 0% { opacity: 1; transform: translateY(-75vh); } 80% { transform: translateY(14px); } 90% { transform: translateY(-6px); } 100% { opacity: 1; transform: none; } }
+.tr-nastro { position: absolute; left: 50%; top: 0; width: 76px; height: 70px; transform: translateX(-50%);
+  background: linear-gradient(90deg, #c4123a 0 33%, #f4f4f4 33% 66%, #1c7cdc 66%); clip-path: polygon(0 0, 100% 0, 78% 100%, 50% 80%, 22% 100%); }
+.tr-faccia { position: absolute; left: 0; right: 0; bottom: 0; height: 150px; display: grid; place-items: center; border-radius: 50%; overflow: hidden;
+  background: radial-gradient(circle at 35% 30%, #fff6c4, #ffd447 30%, #e0a526 62%, #8a5a00);
+  box-shadow: inset 0 0 0 7px #b07a10, inset 0 0 0 11px #ffe27a, inset 0 -8px 16px rgba(0, 0, 0, .35), 0 0 30px rgba(255, 200, 40, .55); }
+.tr-medaglia.cade .tr-faccia { animation: tr-gira 1.08s cubic-bezier(.2, .6, .3, 1) forwards; }
+@keyframes tr-gira { from { transform: rotateY(0); } to { transform: rotateY(1440deg); } }
+.tr-sigla { font: 800 40px/1 "Cascadia Mono", Consolas, monospace; color: #6b4300; text-shadow: 0 2px 0 #fff3b0, 0 -1px 0 rgba(0, 0, 0, .3); letter-spacing: -.04em; }
+.tr-faccia::after { content: ''; position: absolute; top: -20%; bottom: -20%; width: 36%; left: -60%; transform: skewX(-20deg);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .85), transparent); }
+.tr-medaglia.brilla .tr-faccia::after { animation: tr-riflesso 1.6s ease-in-out .1s infinite; }
+@keyframes tr-riflesso { 0% { left: -60%; } 45%, 100% { left: 130%; } }
+.tr-medaglia.brilla { animation: tr-respira 2.4s ease-in-out infinite; opacity: 1; }
+@keyframes tr-respira { 50% { transform: translateY(-6px); filter: drop-shadow(0 0 18px rgba(255, 210, 60, .7)); } }
+.tr-altri { min-height: 1.2em; font-size: 12px; letter-spacing: .06em; color: #d9c48a; }
+
+/* ---------- tris di missioni ---------- */
+.ms-righe { display: flex; flex-direction: column; gap: 10px; width: min(560px, 86vw); }
+.ms-riga { display: flex; align-items: center; gap: 14px; padding: 10px 16px; text-align: left; font-size: 15px; color: color-mix(in srgb, var(--fosforo) 30%, white);
+  border: 1px solid rgba(var(--fosforo-rgb), .35); background: rgba(var(--fosforo-rgb), .05); opacity: 0; transform: translateX(-80px); }
+.ms-riga:nth-child(2) { transform: translateX(80px); }
+.ms-riga.entra { animation: ms-entra .35s cubic-bezier(.2, 1.3, .4, 1) forwards; }
+@keyframes ms-entra { to { opacity: 1; transform: none; } }
+.ms-casella { font-weight: 800; color: var(--fosforo); white-space: pre; }
+.ms-riga.timbrata { border-color: var(--fosforo); background: rgba(var(--fosforo-rgb), .14); }
+.ms-riga.timbrata .ms-casella { animation: ms-timbro .3s cubic-bezier(.2, 1.8, .4, 1); text-shadow: 0 0 10px var(--fosforo); }
+@keyframes ms-timbro { 0% { transform: scale(2.4); } 100% { transform: none; } }
+.ms-riga.unite { animation: ms-unite .5s ease forwards; }
+@keyframes ms-unite { 0% { opacity: 1; transform: none; } 40% { box-shadow: 0 0 30px rgba(var(--fosforo-rgb), .8); } 100% { opacity: 1; transform: scale(.96); box-shadow: 0 0 14px rgba(var(--fosforo-rgb), .5); } }
+.cinema.tris .cn-scritta { font-size: min(22px, 2.2vw); color: #fff3c4; filter: drop-shadow(0 0 8px #ffd447) drop-shadow(0 0 26px rgba(var(--fosforo-rgb), .9)); }
+.ms-xp { min-height: 1.3em; font: 800 30px/1 "Cascadia Mono", Consolas, monospace; color: #ffd447; text-shadow: 0 0 14px #ffb800; opacity: 0; }
+.ms-xp.vis { opacity: 1; }
+.ms-xp.pieno { animation: cn-timbro .5s cubic-bezier(.2, 1.7, .4, 1); }
+
+/* ---------- voto: slot machine ---------- */
+.vt-etichetta { font-size: 13px; letter-spacing: .3em; text-transform: uppercase; color: color-mix(in srgb, var(--fosforo) 60%, black); }
+.vt-cifre { display: flex; gap: 18px; padding: 16px 26px; border: 2px solid rgba(var(--fosforo-rgb), .5); background: rgba(0, 0, 0, .45);
+  box-shadow: inset 0 0 30px rgba(var(--fosforo-rgb), .15), 0 0 30px rgba(var(--fosforo-rgb), .15); }
+.vt-c { font-size: min(30px, 3vw); color: color-mix(in srgb, var(--fosforo) 35%, white); filter: blur(.6px); opacity: .75; min-width: 2.2em; }
+.vt-c.ferma { filter: drop-shadow(0 0 8px rgba(var(--fosforo-rgb), .9)); opacity: 1; animation: vt-ferma .35s cubic-bezier(.2, 1.8, .4, 1); }
+@keyframes vt-ferma { 0% { transform: translateY(-18px); } 100% { transform: none; } }
+.vt-su { font-size: 12px; letter-spacing: .14em; color: color-mix(in srgb, var(--fosforo) 50%, black); }
+.cinema.verdetto .cn-scritta { font-size: min(16px, 1.6vw); color: color-mix(in srgb, var(--fosforo) 45%, white); filter: drop-shadow(0 0 8px rgba(var(--fosforo-rgb), .9)); }
+.cinema.verdetto.con-lode { background: radial-gradient(circle at 50% 45%, rgba(110, 80, 0, .5), rgba(0, 0, 0, .95) 65%); }
+.cinema.verdetto.con-lode .vt-c.ferma, .cinema.verdetto.con-lode .cn-scritta { color: #fff3c4; filter: drop-shadow(0 0 8px #ffd447) drop-shadow(0 0 30px rgba(255, 190, 0, .7)); }
+.cinema.verdetto.con-lode .vt-cifre { border-color: #ffd447; box-shadow: 0 0 40px rgba(255, 200, 40, .5); }
+.cinema.verdetto.spento .vt-c.ferma, .cinema.verdetto.spento .cn-scritta { color: #b9c2cc; filter: drop-shadow(0 0 6px rgba(140, 160, 190, .5)); }
+.cinema.verdetto.spento .vt-cifre { border-color: rgba(150, 165, 185, .5); box-shadow: none; }
+.cinema.verdetto.spento canvas { filter: grayscale(1) brightness(.6); transition: filter 1s; }
+
+/* ---------- serie di fuoco ---------- */
+.cinema.falo { background: radial-gradient(ellipse at 50% 100%, rgba(120, 30, 0, .6), rgba(0, 0, 0, .96) 70%); }
+.fm-numero { color: #fff1c9 !important; filter: drop-shadow(0 0 10px #ff8a00) drop-shadow(0 0 34px rgba(255, 60, 0, .9)) !important; font-size: min(40px, 4vw) !important; }
+.cinema.falo .cn-scritta { color: #ffb15c; filter: drop-shadow(0 0 8px #ff6a00) drop-shadow(0 0 22px rgba(255, 80, 0, .7)); }
+.cinema.falo .cn-titolo { color: #ffd9a8; text-shadow: 0 0 12px #ff6a00; }
+.cinema.falo .cn-nota { color: #ffe9d1; }
+.cinema.falo .cn-continua { color: #ffb15c; }
+.cinema.falo .cn-centro { justify-content: flex-start; padding-top: 12vh; }
+
+/* ---------- nella puntata precedente: TV che si accende, contatori, sigla ---------- */
+.cinema.puntata { background: radial-gradient(ellipse at center, rgba(var(--fosforo-rgb), .08), rgba(0, 0, 0, .96) 70%); }
+.pt-tv { position: absolute; inset: 0; z-index: 3; pointer-events: none; background: #fff; animation: pt-accendi .7s ease-out forwards; }
+@keyframes pt-accendi { 0% { clip-path: inset(49.5% 0 49.5% 0); opacity: 1; } 35% { clip-path: inset(49.5% 0 49.5% 0); opacity: 1; }
+  70% { clip-path: inset(0 0 0 0); opacity: .6; } 100% { clip-path: inset(0); opacity: 0; } }
+.pt-sopra { font-size: 15px; letter-spacing: .5em; color: color-mix(in srgb, var(--fosforo) 60%, white); min-height: 1.4em; text-shadow: 0 0 10px rgba(var(--fosforo-rgb), .7); }
+.pt-voci { display: flex; gap: 26px; flex-wrap: wrap; justify-content: center; max-width: 900px; }
+.pt-voce { display: flex; flex-direction: column; align-items: center; gap: 2px; opacity: 0; transform: translateY(14px) scale(.9); transition: opacity .3s, transform .4s cubic-bezier(.2, 1.5, .4, 1); }
+.pt-voce.vis { opacity: 1; transform: none; }
+.pt-voce b { font-size: 44px; font-weight: 200; color: #fff; text-shadow: 0 0 18px rgba(var(--fosforo-rgb), .9); font-variant-numeric: tabular-nums; }
+.pt-voce span { font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: color-mix(in srgb, var(--fosforo) 60%, black); }
+.cinema.puntata.cambio .pt-voci, .cinema.puntata.cambio .pt-sopra { animation: pt-via .4s ease-in forwards; }
+@keyframes pt-via { to { opacity: 0; transform: translateY(-20px) scale(.95); filter: blur(4px); height: 0; margin: 0; } }
+
+/* ---------- il film di Bit: stadi che arrivano tra le stelle, titoli di coda ---------- */
+.cinema.film { background: radial-gradient(ellipse at center, #050816, #000 75%); }
+.fl-stadi { display: flex; gap: min(34px, 2.6vw); align-items: flex-end; justify-content: center; flex-wrap: wrap; margin-top: 12px; }
+.fl-stadio { display: flex; flex-direction: column; align-items: center; gap: 4px; opacity: 0; transform: translateX(80px) scale(.6); filter: blur(6px); }
+.fl-stadio.vis { animation: fl-arriva .7s cubic-bezier(.2, 1.3, .4, 1) forwards; }
+@keyframes fl-arriva { to { opacity: 1; transform: none; filter: none; } }
+.fl-stadio .pet-svg { width: min(120px, 11vw); height: min(120px, 11vw); }
+.fl-stadio b { font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: #fff; }
+.fl-stadio span { font-size: 11px; color: color-mix(in srgb, var(--fosforo) 60%, black); }
+.fl-stadio.buio .fl-bit { filter: brightness(0) drop-shadow(0 0 1px rgba(var(--fosforo-rgb), .9)); opacity: .55; }
+.fl-stadio.buio b { color: color-mix(in srgb, var(--fosforo) 40%, black); }
+.cinema.film.coda .cn-centro { animation: fl-sfuma 1.2s ease forwards; }
+@keyframes fl-sfuma { to { opacity: 0; transform: scale(.85); filter: blur(5px); } }
+.fl-coda { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; opacity: 0;
+  -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent); }
+.cinema.film.coda .fl-coda { opacity: 1; transition: opacity 1s 1s; }
+.fl-rullo { position: absolute; left: 0; right: 0; top: 100%; display: flex; flex-direction: column; align-items: center; gap: 26px; text-align: center; }
+.cinema.film.coda .fl-rullo { animation: fl-scorri 13s linear 1.2s forwards; }
+@keyframes fl-scorri { to { transform: translateY(calc(-100% - 100vh)); } }
+.fl-riga small { display: block; font-size: 11px; letter-spacing: .3em; text-transform: uppercase; color: color-mix(in srgb, var(--fosforo) 55%, black); }
+.fl-riga b { font-size: 22px; font-weight: 400; color: #fff; letter-spacing: .06em; text-shadow: 0 0 14px rgba(var(--fosforo-rgb), .6); }
+
+/* ---------- esercizio superato: il codice sfila, poi il timbro verde ---------- */
+.cn-flash.verde { background: #33ff99; }
+.sp-codice { position: absolute; inset: 8% 18%; z-index: 1; overflow: hidden; transition: opacity .4s, transform .5s, filter .5s;
+  -webkit-mask-image: linear-gradient(transparent, #000 25%, #000 75%, transparent); mask-image: linear-gradient(transparent, #000 25%, #000 75%, transparent); }
+.sp-codice pre { margin: 0; height: 100%; overflow: hidden; font: 13px/1.5 "Cascadia Mono", Consolas, monospace; color: color-mix(in srgb, var(--fosforo) 70%, black);
+  text-shadow: 0 0 6px rgba(var(--fosforo-rgb), .4); white-space: pre; }
+.cinema.superato.via-codice .sp-codice { opacity: .12; transform: scale(1.08); filter: blur(3px); }
+.sp-esito { min-height: 1.4em; font-size: 14px; color: #b6ff3b; text-shadow: 0 0 10px rgba(182, 255, 59, .7); }
+
+/* ---------- salvaschermo ---------- */
+.cinema.schermo { background: #000; cursor: none; }
+.ss-ora { position: absolute; top: 9vh; left: 0; right: 0; text-align: center; z-index: 1; font-size: min(96px, 9vw); font-weight: 200; color: #fff;
+  letter-spacing: .06em; text-shadow: 0 0 30px rgba(var(--fosforo-rgb), .8); font-variant-numeric: tabular-nums; }
+.ss-bit { position: absolute; left: 50%; top: 50%; z-index: 1; translate: -50% -50%; animation: ss-galleggia 7s ease-in-out infinite; }
+.ss-bit .pet-svg { width: 170px; height: 170px; }
+@keyframes ss-galleggia { 0%, 100% { transform: translate(0, 0) rotate(-4deg); } 25% { transform: translate(40px, -24px) rotate(3deg); }
+  50% { transform: translate(-10px, 18px) rotate(-2deg); } 75% { transform: translate(-44px, -10px) rotate(5deg); } }
+.ss-frase { position: absolute; bottom: 14vh; left: 10%; right: 10%; z-index: 1; text-align: center; font-size: 17px; color: color-mix(in srgb, var(--fosforo) 30%, white);
+  opacity: 0; transform: translateY(8px); transition: opacity .5s, transform .5s; text-shadow: 0 0 10px rgba(var(--fosforo-rgb), .5); }
+.ss-frase.vis { opacity: 1; transform: none; }
+.cinema.schermo .cn-continua { animation: none; opacity: .5; }

@@ -31,6 +31,8 @@ const ICONE = {
   confronta: '<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><path d="M11 18H8a2 2 0 0 1-2-2V9"/>',
   libro: '<path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/>',
   fulmine: '<path d="M13 2 4 14h8l-1 8 9-12h-8l1-8z"/>',
+  ordina: '<path d="M3 6h11"/><path d="M3 12h7"/><path d="M3 18h11"/><path d="m17 8 3-3 3 3"/><path d="M20 5v14"/>',
+  pomodoro: '<circle cx="12" cy="14" r="7"/><path d="M12 7c0-2 1-3.5 3-4"/><path d="M9 6.5c1 .8 2 .9 3 .5 1 .4 2 .3 3-.5"/><path d="M12 11v3l2 1.5"/>',
   bersaglio: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
   terminale: '<path d="m5 17 5-5-5-5"/><path d="M12 19h7"/>',
   giu: '<path d="m6 9 6 6 6-6"/>',
@@ -98,6 +100,7 @@ async function avvia() {
     bloccato: conIntro,   // nessun suono finché l'intro non è finita o saltata
     imp: () => S.imp, salva: p => salvaImp(p), dock: $('#musica-dock'), mini: () => [$('#musica-mini')],
     accediSpotify: () => accediSpotify(), avviso: t => avviso(t),
+    primaDiAprire: () => { chiudiFinestre('musica'); suonoFinestra('apri'); },
     // YouTube nella finestra di YouTube Music (comandata da app.py): suonano anche i video non incorporabili
     youtubeFinestra: {
       apri: url => api().youtube_apri(url), stato: () => api().youtube_stato(),
@@ -130,8 +133,11 @@ async function avvia() {
     if (!S.imp.configurato) return benvenuto();
     if (S.imp.musica_auto !== false && S.lettore.sorgente === 'colonna') S.lettore.play();
     if (giorniAllEsame() === 0) giornoEsame();          // il giorno dell'esame: prima di tutto, la calma
+    else if (S.gioco.seriePersa && S.imp.rabbia_vista !== S.gioco.seriePersa.fine) setTimeout(rabbiaSerie, 700);   // serie spezzata: Bit si arrabbia
     else if (!S.imp.tour_visto && typeof avviaTour === 'function') setTimeout(avviaTour, 400);   // il giro guidato con Bit, una volta
+    else if (S.imp.puntata !== false && S.imp.puntata_vista !== oggiISO() && ultimaPuntata()) puntataPrecedente();   // primo avvio del giorno
     else setTimeout(chiediStella, 6000);                // altrimenti, con calma, la stella su GitHub
+    salvaschermoInAttesa();
   });
 }
 
@@ -249,9 +255,12 @@ function temaScuro() {
   const t = S.imp?.tema || 'auto';
   return t === 'scuro' || t === 'hacker' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
 }
+/* varianti del tema Terminale (temi.css): cambiano colori e sfondo, la struttura resta quella del Terminale */
+const VARIANTI = [['', 'Classico'], ['synth', 'Synthwave'], ['blueprint', 'Blueprint'], ['gameboy', 'Game Boy']];
 function applicaTema() {
   const scuro = temaScuro(), terminale = S.imp?.tema === 'hacker';
   document.documentElement.dataset.tema = terminale ? 'hacker' : scuro ? 'scuro' : 'chiaro';
+  document.documentElement.dataset.variante = terminale ? (S.imp?.variante || '') : '';
   Gioco.applicaAccento(S.imp?.accento || Gioco.COLORI[0][0], terminale, document.documentElement, scuro);
   S.bit?.aggiorna();
   try { api().barra_titolo(scuro, scuro ? '#000000' : '#F5F5F7'); } catch (e) { /* non su Windows */ }
@@ -261,6 +270,7 @@ function applicaTema() {
 const RENDER = { oggi: renderOggi, quiz: renderQuiz, orale: renderOrale, codice: renderCodice, bit: renderBit, dispensa: renderDispensa,
   laboratorio: renderLaboratorio };
 function vai(v) {
+  chiudiFinestre();
   if (S.vista === 'codice' && v !== 'codice') salvaCodice();
   if (S.vista === 'orale' && v !== 'orale') fermaTimerOrale();
   S.vista = v;
@@ -386,6 +396,71 @@ function renderDebug(el) {
   S.debug?.distruggi();
   S.debug = new Strumenti.SfidaDebug({ el: $('#debug-box'), sfide: S.cat.debug || [], stato: id => (S.prog.debug || {})[id],
     registra: registraDebug, colora: t => cpp(t), suono: t => S.lettore?.effetto(t) });
+}
+
+/* ---- Palestra: «Ordina le righe», «Completa il codice», Pomodoro, Punti deboli (studio.js) ---- */
+function registraStudio(tipo, id, ok) {
+  const t = S.prog[tipo] || (S.prog[tipo] = {});
+  const s = t[id] || (t[id] = { g: 0, s: 0 });
+  s[ok ? 'g' : 's'] = (s[ok ? 'g' : 's'] || 0) + 1;
+  Ripasso.aggiorna(s, ok ? 2 : 0, 'quiz');
+  s.ultima = ok; s.data = oggiISO();
+  Gioco.registra(S.prog, 'p');
+  S.bit?.reagisci(ok ? 'giusta' : 'sbagliata');
+  salvaProgressi();
+}
+function renderStudio(el, tipo) {
+  const parsons = tipo === 'parsons';
+  el.innerHTML = `<header class="testata riga"><div><div class="sopratitolo">Palestra · ripasso a intervalli</div><h1>${parsons ? 'Ordina le righe' : 'Completa il codice'}</h1>
+      <p class="sottotitolo">${parsons ? 'Funzioni vere delle soluzioni della dispensa, con le righe mescolate. Ricostruirle fissa la struttura: cosa viene prima, cosa dopo.'
+        : 'Funzioni vere della dispensa con le parole chiave tolte. Sono quelle che all\'esame si sbagliano scrivendo a mano.'}</p></div>
+    <div class="testata-destra"><button class="btn secondario" data-azione="debug-esci">${ic('sinistra')}Quiz</button></div></header>
+    <div class="debug-palco"><div id="studio-box"></div><div class="bit-posto" data-posto="orale" data-layout="colonna" data-lato="110" data-sguardo="sx"></div></div>`;
+  S.studio?.distruggi?.();
+  const moduli = S.q.moduli?.size ? new Set([...S.q.moduli].filter(Boolean)) : null;
+  const Cl = parsons ? Studio.Parsons : Studio.Cloze;
+  S.studio = new Cl({ el: $('#studio-box'), cat: S.cat, moduli: moduli && moduli.size ? moduli : null,
+    stato: id => (S.prog[tipo] || {})[id], registra: (id, ok) => registraStudio(tipo, id, ok),
+    colora: t => cpp(t), suono: t => S.lettore?.effetto(t) });
+}
+function apriPomodoro() {
+  if (S.pomodoro?.el?.isConnected) { S.pomodoro.aperto = true; S.pomodoro.disegna(); return; }
+  chiudiFinestre('pomodoro'); suonoFinestra('apri');
+  S.pomodoro = new Studio.Pomodoro({
+    quiz: n => Ripasso.scegli(S.cat.quiz.filter(q => q.modulo), q => S.prog.quiz[q.id], n, { tipo: 'quiz' }).map(q => Ripasso.presenta(q)),
+    rispondi: (q, ok) => { registraQuiz(q, ok); salvaProgressi(); S.bit?.reagisci(ok ? 'giusta' : 'sbagliata'); },
+    fatto: () => { Gioco.registra(S.prog, 'pm'); salvaProgressi(); },
+    suono: t => S.lettore?.effetto(t), avviso: t => avviso(t, 'ok'), bit: t => S.bit?.reagisci(t),
+    pet: umore => { const st = S.gioco || statoGioco(); return svgPet(Gioco.pet(st, nomePet()).indice, umore, 44); },
+    chiuso: () => { S.pomodoro = null; },
+  });
+}
+function apriPuntiDeboli() {
+  const righe = Studio.puntiDeboli(S.cat, S.prog);
+  const pct = v => v == null ? '—' : Math.round(v * 100) + '%';
+  const tre = righe.slice(0, 3);
+  const es = tre.map(r => r.prossimo).filter(Boolean)[0];
+  const esObj = es && S.cat.esercizi.find(e => e.id === es);
+  apriFoglio(`<div class="foglio-testa riga"><div><div class="sopratitolo">Padronanza per modulo</div><h3 style="margin:0">Punti deboli</h3></div><span class="spazio"></span>
+      <button class="btn icona piccolo secondario" data-azione="chiudi-foglio">${ic('x')}</button></div>
+    <div class="deboli" style="overflow:auto;flex:1">
+      <div class="deboli-piano card">
+        <div class="etichetta-campo">Studia questo ora</div>
+        <ol>
+          <li><b>15 domande</b> sui moduli ${tre.map(r => 'M' + r.modulo).join(', ')} (${tre.map(r => esc(CORTI[r.modulo] || titoloModulo(r.modulo))).join(', ')}).</li>
+          <li><b>3 domande d'orale</b> del Modulo ${tre[0]?.modulo}, ad alta voce.</li>
+          ${esObj ? `<li><b>L'esercizio ${esc(esObj.numero ? esObj.modulo + '.' + esObj.numero : '')} «${esc(esObj.titolo)}»</b>, senza guardare la soluzione.</li>` : ''}
+        </ol>
+        <div class="azioni"><button class="btn primario" data-azione="deboli-via" data-ms="${tre.map(r => r.modulo).join(',')}">${ic('quiz')}Inizia dalle domande</button>
+          ${esObj ? `<button class="btn secondario" data-azione="deboli-es" data-id="${esObj.id}">${ic('codice')}Apri l'esercizio</button>` : ''}</div>
+      </div>
+      <p class="secondario piccola">Padronanza = quanto sono salite nel ripasso le domande del quiz (50%) e d'orale (25%) e quanti esercizi hai fatto (25%). Dal più debole al più forte.</p>
+      <div class="deboli-tabella">${righe.map((r, k) => `<div class="deboli-riga ${k < 3 ? 'caldo' : ''}">
+        <div class="deboli-nome"><b>M${r.modulo}</b> ${esc(CORTI[r.modulo] || titoloModulo(r.modulo))}</div>
+        <div class="deboli-barra"><i style="width:${r.punteggio}%"></i><span>${r.punteggio}%</span></div>
+        <div class="deboli-dati secondario">quiz ${pct(r.quiz)} · orale ${pct(r.orale)} · esercizi ${r.fatti}/${r.nEs}${r.sbagliate ? ` · <span class="rosso">${r.sbagliate} da rivedere</span>` : ''}</div>
+        <button class="btn secondario piccolo" data-azione="deboli-modulo" data-m="${r.modulo}">Quiz</button></div>`).join('')}</div>
+    </div>`, 'largo');
 }
 
 /* ---- Controlla memoria (console del Codice) ---- */
@@ -567,6 +642,9 @@ async function labConsegna(forza) {
   S.prog.laboratori = S.prog.laboratori || [];
   S.prog.laboratori.push({ data: oggiISO(), voto: r.voto, lode: r.lode, minuti: L.minutiUsati, problemi: L.problemi.map(p => p.id) });
   Gioco.registra(S.prog, 's');
+  inScena(() => Cinema.voto({ tipo: 'lab', valore: r.voto, su: 30, soglia: 18, superato: !!r.superato, lode: !!r.lode,
+    nota: r.lode ? 'Tutti i test, zero avvisi, zero perdite di memoria. Da manuale.' : r.superato ? 'Prova superata. Guarda i test falliti: lì c\'è il prossimo punto.'
+      : 'Non ancora. Apri i test che non passano e confronta gli output: il voto sale in fretta.', audio: audioScene() }), 300);
   salvaProgressi();
   renderLaboratorio();
   setTimeout(() => S.bit?.reagisci(r.superato ? 'simulazioneOk' : 'simulazioneNo'), 400);
@@ -612,6 +690,10 @@ function comandi() {
     { t: 'Simulazione del quiz (30 domande)', ic: 'orologio', f: () => AZIONI['quiz-esame']?.() },
     { t: 'Simulazione di laboratorio con voto', ic: 'orologio', f: () => vai('laboratorio') },
     { t: 'Debug in 60 secondi', ic: 'bersaglio', f: () => { vai('quiz'); S.q.fase = 'debug'; renderQuiz(); } },
+    { t: 'Ordina le righe (funzioni mescolate)', ic: 'ordina', f: () => AZIONI['studio-parsons']() },
+    { t: 'Completa il codice (parole mancanti)', ic: 'codice', f: () => AZIONI['studio-cloze']() },
+    { t: 'Pomodoro con ' + nomePet(), ic: 'pomodoro', f: () => apriPomodoro() },
+    { t: 'Punti deboli: cosa studiare ora', ic: 'bersaglio', f: () => apriPuntiDeboli() },
     { t: 'Stack & Heap', ic: 'altro', f: () => apriVisualizzatore() },
     { t: 'Guardaroba di ' + nomePet(), ic: 'bit', f: () => apriArmadio() },
     { t: 'Lettore musicale', ic: 'musica', tasto: 'Ctrl+M muto', f: () => S.lettore?.apri() },
@@ -633,6 +715,7 @@ function punteggio(testo, q) {   // ricerca «a salti»: le lettere nell'ordine,
 }
 function apriComandi() {
   document.querySelector('.cmdk-velo')?.remove();
+  chiudiFinestre('cmdk'); suonoFinestra('apri');
   const tutti = comandi();
   const velo = document.createElement('div');
   velo.className = 'cmdk-velo';
@@ -649,8 +732,8 @@ function apriComandi() {
       || '<div class="cmdk-vuoto">Nessun comando con queste lettere.</div>';
     lista.querySelector('.sel')?.scrollIntoView({ block: 'nearest' });
   };
-  const chiudi = () => velo.remove();
-  const esegui = k => { const c = trovati[k]; chiudi(); c?.f(); };
+  const chiudi = () => chiudiAnimato(velo);
+  const esegui = k => { const c = trovati[k]; velo.remove(); c?.f(); };
   inp.addEventListener('input', () => { sel = 0; disegna(); });
   inp.addEventListener('keydown', ev => {
     if (ev.key === 'ArrowDown') { ev.preventDefault(); sel = Math.min(trovati.length - 1, sel + 1); disegna(); }
@@ -661,7 +744,7 @@ function apriComandi() {
   velo.addEventListener('click', ev => { if (ev.target === velo) return chiudi(); const b = ev.target.closest('.cmdk-voce'); if (b) esegui(+b.dataset.k); });
   disegna(); inp.focus();
 }
-/* barra di stato: finestre come in tmux, giorni all'appello, ritmo consigliato, serie, livello, ora */
+/* indicatore in alto a destra: SOLO data dell'appello, serie, livello e ora (richiesta dello studente) */
 function ritmo() {
   const g = giorniAllEsame();
   if (g === null || g < 1) return null;
@@ -672,13 +755,12 @@ function ritmo() {
 }
 function disegnaTmux() {
   const el = $('#tmux'); if (!el || !S.cat) return;
-  const st = S.gioco || statoGioco(), r = ritmo(), ora = new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
-  el.innerHTML = `<span class="tm-sessione">[prog2]</span>${VISTE.map(([v, t], k) =>
-    `<span class="tm-fin ${S.vista === v ? 'attiva' : ''}" data-azione="vai" data-vista="${v}" title="Ctrl+${k + 1}">${k + 1}:${esc((v === 'bit' ? nomePet() : t).toLowerCase())}</span>`).join('')}
-    <span class="tm-spazio"></span>
-    ${r ? `<span class="tm-dx" title="Per finire tutto entro l'appello, al giorno">ritmo ${r.es} es · ${r.quiz} quiz · ${r.orale} orale /g</span><span class="tm-dx">T-${r.g} gg</span>`
-      : `<span class="tm-dx">appello non impostato</span>`}
-    <span class="tm-dx">serie ${st.serie}</span><span class="tm-dx">LV ${st.livello}</span><span class="tm-dx">${ora}</span>`;
+  const st = S.gioco || statoGioco(), ora = new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+  const g = giorniAllEsame(), data = g === null ? null : new Date(S.imp.data_esame + 'T12:00:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'short' });
+  const appello = data ? `<span class="hud-voce" title="${g > 0 ? `Mancano ${g} ${g === 1 ? 'giorno' : 'giorni'} all'appello` : g === 0 ? "L'appello è oggi" : 'Appello passato'}">${Gioco.iconaPixel('calendario', 12, 'hud-ic')}<b>${esc(data)}</b></span>`
+    : `<button class="hud-voce link" data-azione="impostazioni" title="Imposta la data dell'appello">${Gioco.iconaPixel('calendario', 12, 'hud-ic')}appello?</button>`;
+  el.innerHTML = `${appello}<span class="hud-voce ${st.serie ? '' : 'spento'}" title="Serie: giorni di studio di fila">${Gioco.iconaPixel('fiamma', 12, 'hud-ic')}<b>${st.serie}</b></span>
+    <span class="hud-voce" title="Livello di ${esc(nomePet())}">LV <b>${st.livello}</b></span><span class="hud-voce hud-ora">${ora}</span>`;
 }
 
 /* --- pannelli comprimibili: barra principale (Ctrl+B) ed elenco esercizi (Ctrl+E) --- */
@@ -912,6 +994,7 @@ function renderQuiz() {
   if (S.q.fase === 'sessione') return renderQuizSessione(el);
   if (S.q.fase === 'esito') return renderQuizEsito(el);
   if (S.q.fase === 'debug') return renderDebug(el);
+  if (S.q.fase === 'parsons' || S.q.fase === 'cloze') return renderStudio(el, S.q.fase);
   const pool = quizPool(), esame = S.q.modo === 'esame';
   const n = esame ? Math.min(30, pool.length) : Math.min(S.q.num, pool.length);
   const sim = S.prog.simulazioni.slice(-8).reverse();
@@ -939,6 +1022,13 @@ function renderQuiz() {
     ${S.cat.debug?.length ? `<div class="card blocco riga-debug"><div><div class="etichetta-campo">Debug in 60 secondi</div>
       <p class="secondario" style="margin:4px 0 0">Un programma con un solo errore da esame: trova la riga prima che scada il minuto.</p></div>
       <button class="btn secondario" data-azione="quiz-debug">${ic('bersaglio')}Gioca</button></div>` : ''}
+    <div class="card blocco palestra"><div class="etichetta-campo">Palestra</div>
+      <div class="palestra-griglia">
+        <button class="palestra-voce" data-azione="studio-parsons">${ic('ordina')}<b>Ordina le righe</b><span>Una funzione della dispensa, mescolata: rimettila in ordine.</span></button>
+        <button class="palestra-voce" data-azione="studio-cloze">${ic('codice')}<b>Completa il codice</b><span>Mancano new, delete, -&gt;, const…: scrivile tu.</span></button>
+        <button class="palestra-voce" data-azione="pomodoro">${ic('pomodoro')}<b>Pomodoro con ${esc(nomePet())}</b><span>25 minuti di studio, 5 di pausa con 3 domande. +40 XP.</span></button>
+        <button class="palestra-voce" data-azione="punti-deboli">${ic('bersaglio')}<b>Punti deboli</b><span>Dove sei più indietro, modulo per modulo, e cosa fare ora.</span></button>
+      </div><p class="secondario piccola" style="margin:10px 0 0">Le sfide usano i moduli scelti sopra.</p></div>
     <div class="avvio-quiz">
       <div class="avvio-info">
         ${esame ? `<div class="grande-info"><b>${n}</b> domande · <b>${Math.round(60 * n / 30)}</b> minuti</div>`
@@ -1087,6 +1177,9 @@ async function quizConsegna(forza) {
   Q.esito = { giuste, tot, soglia, superato: giuste >= soglia, durata: (Date.now() - Q.inizio) / 1000 };
   S.prog.simulazioni.push({ data: oggiISO(), giuste, totale: tot, superato: giuste >= soglia });
   if (tot >= 30) Gioco.registra(S.prog, 's');
+  inScena(() => Cinema.voto({ tipo: 'quiz', valore: giuste, su: tot, soglia, superato: giuste >= soglia, lode: giuste === tot && tot >= 30,
+    nota: giuste >= soglia ? (giuste === tot ? 'Nemmeno un errore. Il quiz vero non ti fa paura.' : `Sopra la soglia di ${giuste - soglia + 1}. Ora ripassa le ${tot - giuste} sbagliate: sono i punti che ti mancano.`)
+      : `Mancano ${soglia - giuste} risposte alla soglia. Le sbagliate tornano nel ripasso: rifalla domani.`, audio: audioScene() }), 300);
   salvaProgressi();
   Q.fase = 'esito';
   renderQuiz();
@@ -1817,6 +1910,8 @@ function esFatto() {
     Ripasso.aggiorna(st, 2, 'esercizi');   // tornerà da rifare a memoria fra qualche giorno
     st.data = oggiISO(); const s = secondiCrono(); if (s > 30) st.minuti = Math.round(s / 60); avviso('Completato. Ottimo lavoro.', 'ok');
     if (!st.contato) { st.contato = true; Gioco.registra(S.prog, 'e'); }   // una volta sola, anche se lo si toglie e rimette
+    const e = S.esPer[S.c.id];   // filmato: sempre per laboratori e simulazione, per gli altri se l'output coincide con la soluzione
+    if (e && (e.tipo === 'lab' || e.tipo === 'esame' || S.c.confronto?.uguale)) esercizioSuperato(e, S.c.editor?.valore || '');
   }
   salvaProgressi();
   const b = $('#bottone-fatto');
@@ -1909,8 +2004,22 @@ function aggiornaGioco() {
     const guadagno = dopo.xp - prima.xp;
     if (guadagno > 0) { xpVolante(guadagno); S.lettore?.effetto('xp'); setTimeout(saltaPet, 30); }
     const misPrima = prima.missioni.filter(m => m.fatto).length, misDopo = dopo.missioni.filter(m => m.fatto).length;
-    if (misDopo > misPrima) { avviso(misDopo === 3 ? 'Tutte le missioni di oggi completate! +100 XP' : 'Missione completata: +40 XP', 'ok'); S.lettore?.effetto('missione');
-      if (misDopo === 3) setTimeout(() => S.bit?.reagisci('missioni'), 1600); }
+    if (misDopo > misPrima) {
+      if (misDopo === 3 && prima.missioni.length) {   // il tris: scena a tutto schermo
+        inScena(() => Cinema.missioni({ missioni: dopo.missioni.map(m => m.t), bonus: 3 * 40 + 100, audio: audioScene() }))
+          .then(() => S.bit?.reagisci('missioni'));
+      } else { avviso('Missione completata: +40 XP', 'ok'); S.lettore?.effetto('missione'); }
+    }
+    // serie: 3, 7, 14, 21, 30… giorni di fila (o un record) = falò; una volta al giorno
+    if (dopo.serie > prima.serie && S.imp.serie_festa !== oggiISO()) {
+      const record = dopo.serie > prima.serieMax && dopo.serie >= 3;
+      if ([3, 7, 14, 21, 30, 50, 75, 100].includes(dopo.serie) || record) {
+        salvaImp({ serie_festa: oggiISO() });
+        const frasi = { 3: 'Tre giorni: è l\'inizio di un\'abitudine.', 7: 'Una settimana intera. Il cervello sta cambiando cablaggio.', 14: 'Due settimane: ormai è routine, e la routine passa gli esami.',
+          21: 'Ventuno giorni: dicono che un\'abitudine nasca così.' };
+        inScena(() => Cinema.fiamma({ giorni: dopo.serie, record, frase: frasi[dopo.serie] || 'Non spegnere il fuoco: domani si ricomincia da qui.', audio: audioScene() }));
+      }
+    }
     const arm = Gioco.armadio(dopo, S.prog, S.imp), nuoviArm = arm.sbloccati.filter(id => !S.armadioPrima?.has(id));
     if (nuoviArm.length) {
       const nomi = [...arm.palette, ...arm.accessori, ...arm.facce].filter(v => nuoviArm.includes(v.id)).map(v => v.nome);
@@ -1921,9 +2030,10 @@ function aggiornaGioco() {
     if (nuovi.length) {
       nuovi.forEach(t => S.traguardiVisti.add(t.id));
       salvaImp({ traguardi_visti: [...S.traguardiVisti] });
-      setTimeout(() => { avviso('Traguardo sbloccato: ' + nuovi.map(t => t.nome).join(', '), 'ok'); S.lettore?.effetto('traguardo'); }, 700);
+      const [t0, ...altri] = nuovi;
+      inScena(() => Cinema.traguardo({ nome: t0.nome, descr: t0.descr, icona: t0.icona, altri: altri.map(t => t.nome), audio: audioScene() }));
     }
-    if (dopo.livello > prima.livello) setTimeout(() => livelloNuovo(dopo, prima), 900);
+    if (dopo.livello > prima.livello) livelloNuovo(dopo, prima);
   }
   disegnaPetMini();
   if (S.vista === 'bit') renderBit();
@@ -1939,28 +2049,130 @@ function xpVolante(n) {
   setTimeout(() => el.remove(), 1500);
 }
 
+/* audio per le scene (cinema.js): rispetta muto ed effetti; la musica si ferma durante la scena e riparte dopo */
+function audioScene() {
+  return { attivo: !S.imp.musica_muto && S.imp.effetti !== false && !S.lettore?.bloccato, volume: S.imp.musica_volume ?? 60,
+    abbassa: () => S.lettore?.abbassa(), rialza: () => S.lettore?.rialza() };
+}
+/* serie spezzata: Bit si arrabbia sul serio (una volta per serie persa), poi resta imbronciato finché non si studia */
+function rabbiaSerie() {
+  const sp = S.gioco?.seriePersa; if (!sp) return;
+  salvaImp({ rabbia_vista: sp.fine });
+  const pet = Gioco.pet(S.gioco, nomePet());
+  const frasi = pet.indice >= 4
+    ? ['Una serie di ' + sp.lunghezza + ' giorni. Gettata via. Non ho parole, e io ho sempre parole.', 'Il mio registro dice: costanza interrotta. Rimedia oggi stesso.']
+    : ['Ci tenevo, sai? Oggi recuperiamo: tre missioni e facciamo pace.', 'Il mio stack di pazienza è andato in overflow! Rimettiamoci in pari, subito.'];
+  return inScena(() => Cinema.rabbia({ svg: svgPet(pet.indice, 'arrabbiato', 180), serie: sp.lunghezza, frase: frasi[Math.floor(Math.random() * frasi.length)], audio: audioScene() }), 0)
+    .then(() => S.bit?.reagisci?.('sbagliata'));
+}
+/* le scene a tutto schermo vanno in fila, mai una sopra l'altra (es. voto -> tris -> traguardo -> livello) */
+function inScena(f, attesa = 700) {
+  S.codaScene = (S.codaScene || Promise.resolve()).then(async () => {
+    await new Promise(r => setTimeout(r, attesa));
+    chiudiFinestre(); S.bit?.nascondi?.(true);
+    // sentinella: se la scena sparisce senza chiudersi (tolta da fuori), la coda non resta bloccata
+    let t; const sparita = new Promise(r => setTimeout(() => { t = setInterval(() => { if (!document.querySelector('.cinema')) r(); }, 800); }, 1500));
+    try { await Promise.race([f(), sparita]); } catch (e) { console.error(e); }
+    clearInterval(t);
+    S.bit?.nascondi?.(false);
+  });
+  return S.codaScene;
+}
+/* livello nuovo (ed evoluzione): scena a tutto schermo nello stile dell'intro */
 function livelloNuovo(st, prima) {
-  const pet = Gioco.pet(st, nomePet()), cambio = Gioco.pet(prima, nomePet()).indice !== pet.indice;
-  const el = document.createElement('div');
-  el.className = 'livello-nuovo';
-  el.innerHTML = `<div class="ln-box">
-    <div class="ln-sopra">LIVELLO RAGGIUNTO</div>
-    <div class="ln-num">${st.livello}</div>
-    <div class="ln-titolo">${esc(st.titolo)}</div>
-    ${cambio ? `<div class="evoluzione">${svgPet(Gioco.pet(prima, nomePet()).indice, 'felice', 150, 'vecchio')}${svgPet(pet.indice, 'euforico', 150, 'nuovo')}<div class="lampo"></div></div>`
-      : `<div class="evoluzione">${svgPet(pet.indice, 'euforico', 150)}</div>`}
-    <div class="ln-nota">${cambio ? `${esc(pet.nome)} si è evoluto: ora è un <b>${esc(pet.stadio)}</b>. ${esc(pet.descr)}` : `${esc(pet.nome)} è fiero di te. Prossimo livello a ${st.prossimo} XP.`}</div>
-    <div class="ln-chiudi">[ CLIC PER CONTINUARE ]</div></div>`;
-  document.body.appendChild(el);
-  S.lettore?.effetto('livello');
-  const via = () => { el.remove(); removeEventListener('keydown', tasto, true); };
-  const tasto = ev => { ev.preventDefault(); ev.stopPropagation(); via(); };
-  el.onclick = via; addEventListener('keydown', tasto, true);
+  const pet = Gioco.pet(st, nomePet()), pp = Gioco.pet(prima, nomePet()), cambio = pp.indice !== pet.indice;
+  return inScena(() => Cinema.livello({ livello: st.livello, titolo: st.titolo, xp: st.xp, xpDa: st.base, xpA: st.prossimo, nomePet: pet.nome,
+    svg: svgPet(pet.indice, 'euforico', 180),
+    evoluzione: cambio ? { prima: svgPet(pp.indice, 'neutro', 180), dopo: svgPet(pet.indice, 'euforico', 180), stadio: pet.stadio, descr: pet.descr } : null,
+    audio: audioScene() }));
 }
 
 /* Bit in pixel art (gioco.js): il colore del corpo è il colore d'accento scelto */
-const vestitoBit = () => ({ colore: S.imp?.accento || Gioco.COLORI[0][0], ...Gioco.vestito(S.gioco || statoGioco(), S.prog, S.imp) });
+/* il corpo di Bit prende il colore dello stile del Terminale (le varianti hanno i loro colori), altrimenti l'accento */
+const COLORE_VARIANTE = { synth: '#ff4fd8', blueprint: '#9fd3ff', gameboy: '#9bbc0f' };
+const coloreBit = () => (S.imp?.tema === 'hacker' && COLORE_VARIANTE[S.imp?.variante]) || S.imp?.accento || Gioco.COLORI[0][0];
+const vestitoBit = () => ({ colore: coloreBit(), ...Gioco.vestito(S.gioco || statoGioco(), S.prog, S.imp) });
 const svgPet = (indice, umore, lato, classe = '') => Gioco.svgPet(indice, umore, { ...vestitoBit(), lato, classe });
+/* ---------------------------------------------------------------- filmati nuovi (cinema.js) */
+/* l'ultimo giorno di studio prima di oggi: { data, q, g, o, e } o null */
+function ultimaPuntata() {
+  const oggi = oggiISO(), giorni = Object.keys(S.prog.attivita || {}).filter(d => d < oggi).sort();
+  for (let k = giorni.length - 1; k >= 0; k--) { const a = S.prog.attivita[giorni[k]] || {}; if ((a.q || 0) + (a.o || 0) + (a.e || 0) + (a.s || 0) > 0) return { data: giorni[k], ...a }; }
+  return null;
+}
+function puntataPrecedente(demo = false) {
+  const a = demo ? { q: 24, g: 19, o: 7, e: 2 } : ultimaPuntata(); if (!a) return;
+  if (!demo) salvaImp({ puntata_vista: oggiISO() });
+  const st = S.gioco || statoGioco(), pet = Gioco.pet(st, nomePet()), p = pianoDiOggi();
+  return inScena(() => Cinema.buongiorno({ nome: (S.imp.nome || '').trim(), serie: st.serie, giorni: giorniAllEsame(),
+    episodio: st.giorniStudio + (S.prog.attivita?.[oggiISO()] ? 0 : 1),
+    ieri: { domande: a.q || 0, giuste: a.g || 0, orale: a.o || 0, esercizi: a.e || 0, xp: (a.g || 0) * 10 + Math.max(0, (a.q || 0) - (a.g || 0)) * 2 + (a.o || 0) * 15 + (a.e || 0) * 60 },
+    oggi: p && !p.prima ? { argomento: p.argomento, obiettivo: p.obiettivo } : null, svg: svgPet(pet.indice, 'felice', 170), audio: audioScene() }), demo ? 0 : 700);
+}
+function filmDiBit() {
+  const st = S.gioco || statoGioco(), pet = Gioco.pet(st, nomePet()), date = dateEvoluzioni(st), i = Gioco.indiceStadio(st.livello);
+  const fmt = d => d ? new Date(d + 'T12:00:00').toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  const stadi = Gioco.STADI.map((s, k) => ({ nome: s.nome, livello: s.da, raggiunto: k <= i, data: fmt(date[k]),
+    svg: svgPet(k, k <= i ? 'felice' : 'neutro', 120) })).filter((s, k) => !Gioco.STADI[k].segreto || s.raggiunto);
+  const fatti = Object.values(S.prog.esercizi || {}).filter(x => x.fatto).length;
+  return inScena(() => Cinema.viaggio({ nome: pet.nome, studente: (S.imp.nome || '').trim() || 'te', stadi, audio: audioScene(),
+    dati: [['livello raggiunto', `${st.livello} · ${st.titolo}`], ['XP totali', st.xp.toLocaleString('it-IT')], ['risposte giuste', String(st.giuste || 0)],
+      ['esercizi completati', String(fatti)], ['giorni di studio', String(st.giorniStudio)], ['serie record', `${st.serieMax} giorni`]] }), 0);
+}
+/* il nome «vero» di un esercizio: i laboratori e i pattern hanno tutti lo stesso titolo generico,
+   il nome del laboratorio è il primo paragrafo in grassetto della traccia */
+function nomeEsercizio(e) {
+  if (!e) return '';
+  const m = e.modulo ? 'M' + e.modulo : '';
+  if (e.tipo === 'lab') {
+    const t = (/^<p><b>(.*?)<\/b><\/p>/.exec(e.testo || '') || [])[1];
+    return `Laboratorio ${m}` + (t ? ' · ' + t.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&#x27;|&#39;/g, "'") : '');
+  }
+  if (e.tipo === 'pattern') return `Pattern ${m} · ${titoloModulo(e.modulo)}`;
+  if (e.tipo === 'es') return `${m} · Esercizio ${e.numero} · ${e.titolo}`;
+  return e.titolo;
+}
+function esercizioSuperato(e, codice) {
+  const pet = Gioco.pet(S.gioco || statoGioco(), nomePet());
+  return inScena(() => Cinema.compilato({ titolo: nomeEsercizio(e), tipo: e.tipo, codice, svg: svgPet(pet.indice, 'euforico', 160), audio: audioScene() }), 300);
+}
+/* salvaschermo: dopo 5 minuti senza tasti né mouse, mai durante prove a tempo o scene */
+function salvaschermoInAttesa() {
+  let t;
+  const frasi = () => [...(Gioco.CONSIGLI || []), giorniAllEsame() > 0 ? `Mancano ${giorniAllEsame()} giorni all'appello.` : '',
+    `${nomePet()} ti aspetta: una missione e si riparte.`].filter(Boolean).sort(() => Math.random() - .5);
+  const riarma = () => {
+    clearTimeout(t);
+    if (S.imp.salvaschermo === false) return;
+    t = setTimeout(() => {
+      const occupato = document.querySelector('.cinema, .intro, .livello-nuovo') || S.vista === 'laboratorio' || (S.q?.fase === 'sessione' && S.q?.esame) || S.tour;
+      if (occupato || document.hidden) return riarma();
+      const pet = Gioco.pet(S.gioco || statoGioco(), nomePet());
+      Cinema.salvaschermo({ svg: svgPet(pet.indice, pet.umore === 'dorme' ? 'dorme' : 'neutro', 170), frasi: frasi(), audio: audioScene() }).then(riarma);
+    }, 5 * 60000);
+  };
+  ['keydown', 'mousemove', 'mousedown', 'wheel'].forEach(ev => addEventListener(ev, () => { if (!document.querySelector('.cinema.schermo')) riarma(); }, { passive: true }));
+  riarma();
+}
+/* galleria: ogni filmato con dati di prova (non tocca i progressi) */
+const FILMATI = [
+  ['intro', 'Intro', () => mostraIntro()],
+  ['puntata', 'Nella puntata precedente', () => puntataPrecedente(true)],
+  ['livello', 'Livello nuovo', () => { const st = S.gioco || statoGioco(); return livelloNuovo(st, st); }],
+  ['evoluzione', 'Evoluzione', () => { const st = S.gioco || statoGioco(); return livelloNuovo({ ...st, livello: Math.max(3, st.livello) }, { ...st, livello: 1 }); }],
+  ['superato', 'Esercizio superato', () => {   // l'esercizio aperto nel Codice, se c'è; altrimenti un laboratorio a caso
+    const labs = S.cat.esercizi.filter(e => e.tipo === 'lab'), e = S.esPer[S.c?.id] || labs[Math.floor(Math.random() * labs.length)];
+    return esercizioSuperato(e, S.c?.id === e.id && S.c.editor ? S.c.editor.valore : e.soluzione?.files?.[0]?.contenuto || ''); }],
+  ['traguardo', 'Traguardo', () => inScena(() => Cinema.traguardo({ nome: 'Garbage collector', descr: 'Correggi 20 domande che avevi sbagliato.', icona: 'GC', audio: audioScene() }), 0)],
+  ['tris', 'Tris di missioni', () => inScena(() => Cinema.missioni({ missioni: (S.gioco || statoGioco()).missioni.map(m => m.t), bonus: 220, audio: audioScene() }), 0)],
+  ['voto', 'Voto con lode', () => inScena(() => Cinema.voto({ tipo: 'lab', valore: 30, su: 30, soglia: 18, superato: true, lode: true, nota: 'Tutti i test, zero avvisi, zero perdite di memoria.', audio: audioScene() }), 0)],
+  ['fiamma', 'Serie in fiamme', () => inScena(() => Cinema.fiamma({ giorni: 7, record: true, frase: 'Una settimana intera: ora è un\'abitudine.', audio: audioScene() }), 0)],
+  ['rabbia', 'Serie persa', () => { const pet = Gioco.pet(S.gioco || statoGioco(), nomePet());
+    return inScena(() => Cinema.rabbia({ svg: svgPet(pet.indice, 'arrabbiato', 180), serie: 5, audio: audioScene() }), 0); }],
+  ['film', `Il film di ${nomePet()}`, () => filmDiBit()],
+  ['schermo', 'Salvaschermo', () => { const pet = Gioco.pet(S.gioco || statoGioco(), nomePet()); return Cinema.salvaschermo({ svg: svgPet(pet.indice, 'neutro', 170), frasi: Gioco.CONSIGLI || [], audio: audioScene() }); }],
+];
+
 /* date delle evoluzioni (solo su questo dispositivo) */
 function dateEvoluzioni(st) {
   const n = Gioco.dateEvoluzioni(st.livello, S.imp.evoluzioni);
@@ -1975,8 +2187,10 @@ function pioggiaBit() {
   S.fermaPioggia = Gioco.pioggiaHex(palco.querySelector('canvas'));
 }
 function apriArmadio() {
+  chiudiFinestre('armadio');
   Gioco.apriArmadio({ stato: S.gioco || statoGioco(), prog: S.prog, imp: S.imp, nome: nomePet(), colore: S.imp.accento || Gioco.COLORI[0][0],
     musica: { entra: () => S.lettore?.temaSpeciale(), esci: () => S.lettore?.fineTemaSpeciale() }, suono: t => S.lettore?.effetto(t),
+    audio: { ...audioScene(), abbassa: null, rialza: null },
     salva: scelte => { salvaImp({ armadio: scelte }); S.bit?.aggiorna(); disegnaPetMini(); },
     chiuso: () => { if (S.vista === 'bit') renderBit(); if (S.vista === 'oggi') renderOggi(); } });
 }
@@ -2018,11 +2232,11 @@ function renderBit() {
   const st = S.gioco = S.gioco || statoGioco(), pet = Gioco.pet(st, nomePet());
   const ok = st.traguardi.filter(t => t.ok).length;
   const d = st.dettaglio;
-  const voci = [['Quiz', d.quiz], ['Orale', d.orale], ['Esercizi', d.esercizi], ['Simulazioni', d.simulazioni], ['Prevedi l\'output', d.prevedi], ['Missioni', d.missioni]];
+  const voci = [['Quiz', d.quiz], ['Orale', d.orale], ['Esercizi', d.esercizi], ['Simulazioni', d.simulazioni], ['Prevedi l\'output e sfide', d.prevedi], ['Pomodori', d.pomodoro || 0], ['Missioni', d.missioni]];
   el.innerHTML = `
     <header class="testata riga">
       <div><div class="sopratitolo">Il tuo compagno di studio</div><h1>${esc(pet.nome)}</h1></div>
-      <div class="testata-destra"><button class="btn primario piccolo" data-azione="armadio">Armadio</button><button class="btn secondario piccolo" data-azione="rinomina-pet">Rinomina</button></div>
+      <div class="testata-destra"><button class="btn secondario piccolo" data-azione="film" data-f="film">${ic('play')}Guarda il film</button><button class="btn primario piccolo" data-azione="armadio">Armadio</button><button class="btn secondario piccolo" data-azione="rinomina-pet">Rinomina</button></div>
     </header>
     <div class="griglia-2">
       <div class="card bit-scheda">
@@ -2073,34 +2287,90 @@ function renderBit() {
   pioggiaBit();
 }
 
-/* ---------------------------------------------------------------- primo avvio */
-function benvenuto() {
-  const oggi = new Date(); oggi.setDate(oggi.getDate() + 30);
+/* ---------------------------------------------------------------- primo avvio: configurazione guidata
+   Chi scarica l'app da GitHub la trova vuota: qui imposta tutto, un passo alla volta.
+   Nome e data dell'appello (o «non lo so ancora») sono obbligatori, il resto ha valori pronti. */
+const PASSI_BENVENUTO = ['Chi sei', 'L\'esame', 'Aspetto', 'Il compagno', 'Suoni', 'Compilatore'];
+function benvenuto(passo = 0) {
+  const b = S._bv || (S._bv = { nome: S.imp.nome || '', corso: S.imp.corso || '', data: S.imp.data_esame || '', senzaData: false,
+    prof: S.imp.professore || '', pet: S.imp.nome_pet || '' });
+  const sn = (k, t) => `<div class="imp-riga"><div><div class="imp-nome">${t[0]}</div><div class="secondario">${t[1]}</div></div>${siNo(k)}</div>`;
+  const corpo = [
+    () => `<p class="secondario">Quiz a crocette, orale e laboratorio di Programmazione 2 in un'unica app, insieme alla dispensa. Due minuti per impostarla: puoi cambiare tutto quando vuoi in Impostazioni.</p>
+      <div class="imp-riga"><div><div class="imp-nome">Come ti chiami? *</div><div class="secondario">Per il saluto, l'intro e i titoli di coda.</div></div>
+        <input class="campo" id="bv-nome" value="${esc(b.nome)}" placeholder="Il tuo nome" maxlength="30"></div>
+      <div class="imp-riga"><div><div class="imp-nome">Corso</div><div class="secondario">Se il tuo corso ha un altro nome o un canale (es. A-L).</div></div>
+        <input class="campo" id="bv-corso" value="${esc(b.corso)}" placeholder="Programmazione 2"></div>`,
+    () => `<div class="imp-riga"><div><div class="imp-nome">Data dell'appello *</div><div class="secondario">Da qui partono il conto alla rovescia, il piano di studio e la modalità «ultimi giorni».</div></div>
+        <input type="date" class="campo" id="bv-data" value="${esc(b.data)}" ${b.senzaData ? 'disabled' : ''}></div>
+      <label class="bv-spunta"><input type="checkbox" id="bv-senza" ${b.senzaData ? 'checked' : ''}> Non lo so ancora (la imposterò dopo in Impostazioni)</label>
+      <div class="imp-riga"><div><div class="imp-nome">Docente</div><div class="secondario">Compare sotto il logo e nell'intro.</div></div>
+        <input class="campo" id="bv-prof" value="${esc(b.prof)}" placeholder="Cognome del docente"></div>`,
+    () => `<div class="imp-riga"><div><div class="imp-nome">Tema</div><div class="secondario">Terminale è lo stile dell'app. Puoi vederlo cambiare qui dietro.</div></div>
+        <div class="segmentato" id="imp-tema">${[['hacker', 'Terminale'], ['auto', 'Automatico'], ['chiaro', 'Chiaro'], ['scuro', 'Scuro']].map(([k, t]) =>
+          `<button data-t="${k}" class="${(S.imp.tema || 'hacker') === k ? 'attivo' : ''}">${t}</button>`).join('')}</div></div>
+      <div class="imp-riga"><div><div class="imp-nome">Stile del Terminale</div><div class="secondario">Classico, Synthwave, Blueprint o Game Boy.</div></div>
+        <div class="segmentato" id="imp-variante">${VARIANTI.map(([k, t]) => `<button data-v="${k}" class="${(S.imp.variante || '') === k ? 'attivo' : ''}">${t}</button>`).join('')}</div></div>
+      <div class="imp-riga"><div><div class="imp-nome">Colore</div><div class="secondario">Il colore del fosforo (vale per lo stile Classico).</div></div>
+        <div class="colori" id="bv-colori">${coloriHTML()}</div></div>`,
+    () => `<div class="bv-compagno"><div class="bv-bit">${svgPet(1, 'felice', 150)}</div>
+        <div><p class="secondario">Questo è il tuo compagno di studio. Nasce da un uovo e cresce con i tuoi XP: quiz, orale, esercizi e simulazioni lo fanno evolvere. Se smetti di studiare ha fame, e se salti un giorno si arrabbia.</p>
+        <div class="imp-nome" style="margin-top:12px">Come lo chiami?</div><input class="campo" id="bv-pet" value="${esc(b.pet)}" placeholder="Bit" maxlength="16"></div></div>`,
+    () => sn('musica_auto', ['Musica all\'avvio', 'Colonna sonora originale per studiare; poi puoi scegliere Spotify o YouTube.'])
+      + sn('effetti', ['Effetti sonori', 'Un suono breve per XP, missioni, livelli e filmati.'])
+      + sn('intro', ['Intro all\'avvio', 'L\'animazione d\'apertura del terminale.'])
+      + sn('salvaschermo', ['Salvaschermo', 'Dopo 5 minuti senza toccare nulla.']),
+    () => S.gpp
+      ? `<div class="bv-esito ok">${ic('check')}<div><b>g++ trovato</b><div class="secondario"><code>${esc(S.gpp)}</code><br>Gli esercizi si compilano e si eseguono direttamente nell'app, come in laboratorio.</div></div></div>`
+      : `<div class="bv-esito no">${ic('attenzione')}<div><b>g++ non trovato</b><div class="secondario">Quiz, orale e dispensa funzionano lo stesso; per eseguire gli esercizi serve il compilatore.
+          Installa MSYS2 (msys2.org), poi nel terminale «MSYS2 UCRT64» scrivi <code>pacman -S mingw-w64-ucrt-x86_64-gcc</code> e aggiungi <code>C:\\msys64\\ucrt64\\bin</code> al Path. Le istruzioni complete sono nel capitolo «Prima di iniziare» della dispensa.</div>
+          <div class="azioni"><button class="btn secondario piccolo" id="bv-gpp">${ic('ricomincia')}Verifica di nuovo</button></div></div></div>`,
+  ];
+  const ultimo = passo === PASSI_BENVENUTO.length - 1;
   apriFoglio(`
-    <div class="foglio-testa"><div><div class="sopratitolo">Primo avvio</div><h2>Benvenuto nell'Allenatore</h2></div></div>
-    <p class="secondario">Quiz, orale e laboratorio di Programmazione 2 in un'unica app, insieme alla dispensa. Bastano poche informazioni per personalizzarla (le cambi quando vuoi in Impostazioni).</p>
-    <div class="impostazioni">
-      <div class="imp-riga"><div><div class="imp-nome">Come ti chiami?</div><div class="secondario">Per il saluto e per l'intro.</div></div>
-        <input class="campo" id="bv-nome" value="${esc(S.imp.nome || '')}" placeholder="Il tuo nome"></div>
-      <div class="imp-riga"><div><div class="imp-nome">Data dell'appello</div><div class="secondario">Conto alla rovescia e piano di studio.</div></div>
-        <input type="date" class="campo" id="bv-data" value="${esc(S.imp.data_esame || '')}"></div>
-      <div class="imp-riga"><div><div class="imp-nome">Docente</div><div class="secondario">Facoltativo: compare nell'intestazione.</div></div>
-        <input class="campo" id="bv-prof" value="${esc(S.imp.professore || '')}" placeholder="Cognome del docente"></div>
-      <div class="imp-riga"><div><div class="imp-nome">Colore</div><div class="secondario">Il colore del terminale.</div></div>
-        <div class="colori" id="bv-colori">${coloriHTML()}</div></div>
-      <div class="imp-riga"><div><div class="imp-nome">Il tuo compagno</div><div class="secondario">Cresce con i tuoi XP. Dagli un nome.</div></div>
-        <input class="campo" id="bv-pet" value="${esc(S.imp.nome_pet || '')}" placeholder="Bit"></div>
-    </div>
-    <div class="azioni" style="justify-content:flex-end"><button class="btn primario" id="bv-ok">Iniziamo ${ic('destra')}</button></div>`, 'medio');
-  attivaColori('#bv-colori');
-  $('#bv-ok').onclick = () => {
-    salvaImp({ nome: $('#bv-nome').value.trim(), data_esame: $('#bv-data').value, professore: $('#bv-prof').value.trim(),
-      nome_pet: $('#bv-pet').value.trim(), configurato: true });
-    chiudiFoglio(); disegnaMenu(); aggiornaMini(); vai(S.vista);
+    <div class="foglio-testa"><div><div class="sopratitolo">Primo avvio · passo ${passo + 1} di ${PASSI_BENVENUTO.length}</div><h2>${passo ? PASSI_BENVENUTO[passo] : 'Benvenuto nell\'Allenatore'}</h2></div></div>
+    <div class="bv-passi">${PASSI_BENVENUTO.map((t, k) => `<i class="${k < passo ? 'fatto' : k === passo ? 'qui' : ''}" title="${t}"></i>`).join('')}</div>
+    <div class="impostazioni bv-corpo">${corpo[passo]()}</div>
+    <div class="bv-errore" id="bv-errore" aria-live="polite"></div>
+    <div class="azioni" style="justify-content:space-between">
+      ${passo ? `<button class="btn secondario" id="bv-indietro">${ic('sinistra')}Indietro</button>` : '<span></span>'}
+      <button class="btn primario" id="bv-avanti">${ultimo ? 'Iniziamo' : 'Avanti'} ${ic('destra')}</button></div>`, 'medio');
+  $('#foglio').onclick = null;   // un clic fuori non deve chiudere la configurazione a metà
+  // collegamenti del passo
+  if ($('#bv-colori')) attivaColori('#bv-colori');
+  $$('#foglio [data-sino]').forEach(seg => seg.onclick = ev => { const x = ev.target.closest('button'); if (!x) return;
+    salvaImp({ [seg.dataset.sino]: x.dataset.v === 'true' }); $$('button', seg).forEach(y => y.classList.toggle('attivo', y === x)); });
+  if ($('#imp-tema')) $('#imp-tema').onclick = ev => { const x = ev.target.closest('button'); if (!x) return; salvaImp({ tema: x.dataset.t });
+    $$('#imp-tema button').forEach(y => y.classList.toggle('attivo', y === x)); applicaTema(); disegnaPetMini(); };
+  if ($('#imp-variante')) $('#imp-variante').onclick = ev => { const x = ev.target.closest('button'); if (!x) return;
+    salvaImp({ variante: x.dataset.v, ...(x.dataset.v ? { tema: 'hacker' } : {}) });
+    $$('#imp-variante button').forEach(y => y.classList.toggle('attivo', y === x));
+    $$('#imp-tema button').forEach(y => y.classList.toggle('attivo', y.dataset.t === S.imp.tema)); applicaTema(); disegnaPetMini(); };
+  if ($('#bv-senza')) $('#bv-senza').onchange = ev => { b.senzaData = ev.target.checked; $('#bv-data').disabled = b.senzaData; };
+  if ($('#bv-pet')) $('#bv-pet').oninput = ev => { b.pet = ev.target.value; };
+  if ($('#bv-gpp')) $('#bv-gpp').onclick = async () => { const r = await api().verifica_gpp(); S.gpp = r.gpp; aggiornaDopoGpp(); benvenuto(passo); };
+  const leggi = () => {   // salva i campi del passo corrente nello stato della procedura
+    if ($('#bv-nome')) b.nome = $('#bv-nome').value.trim();
+    if ($('#bv-corso')) b.corso = $('#bv-corso').value.trim();
+    if ($('#bv-data')) b.data = $('#bv-data').value;
+    if ($('#bv-prof')) b.prof = $('#bv-prof').value.trim();
+    if ($('#bv-pet')) b.pet = $('#bv-pet').value.trim();
+  };
+  const errore = t => { $('#bv-errore').textContent = t; };
+  $('#bv-indietro') && ($('#bv-indietro').onclick = () => { leggi(); benvenuto(passo - 1); });
+  $('#bv-avanti').onclick = () => {
+    leggi();
+    if (passo === 0 && !b.nome) return errore('Scrivi il tuo nome per continuare.');
+    if (passo === 1 && !b.senzaData && !/^\d{4}-\d{2}-\d{2}$/.test(b.data)) return errore('Scegli la data dell\'appello, oppure spunta «Non lo so ancora».');
+    if (passo === 1 && !b.senzaData && new Date(b.data + 'T23:59:59') < new Date()) return errore('Questa data è già passata: scegli la data del prossimo appello.');
+    if (!ultimo) return benvenuto(passo + 1);
+    salvaImp({ nome: b.nome, corso: b.corso, data_esame: b.senzaData ? '' : b.data, professore: b.prof, nome_pet: b.pet, configurato: true });
+    delete S._bv;
+    chiudiFoglio(); disegnaMenu(); aggiornaMini(); disegnaPetMini(); vai(S.vista);
     if (S.imp.musica_auto !== false && S.lettore.sorgente === 'colonna') S.lettore.play();
     if (!S.imp.tour_visto && typeof avviaTour === 'function') setTimeout(avviaTour, 450);   // subito dopo, Bit fa fare il giro dell'app
   };
-  setTimeout(() => $('#bv-nome')?.focus(), 60);
+  setTimeout(() => $('#foglio input.campo:not([disabled])')?.focus(), 60);
 }
 
 function coloriHTML() {
@@ -2131,8 +2401,29 @@ window.dopoLoginSpotify = () => { S.lettore?.ricaricaSpotify(); avviso('Lettore 
 /* =====================================================================
    FOGLI (finestre modali), CONFERME, IMPOSTAZIONI
    ===================================================================== */
+/* ---------------- finestre: una alla volta. Aprirne una (o cambiare scheda) chiude le altre
+   con un'animazione di 200 ms e un fruscio; il suono parte una volta sola anche se se ne chiudono tante. */
+let _tSuonoFin = 0;
+function suonoFinestra(tipo) {
+  const ora = performance.now(); if (ora - _tSuonoFin < 120) return; _tSuonoFin = ora;
+  S.lettore?.effetto(tipo);
+}
+function chiudiAnimato(el, poi) {
+  if (!el || el.classList.contains('si-chiude')) return;
+  el.classList.add('si-chiude'); suonoFinestra('chiudi');
+  setTimeout(() => { el.remove(); poi?.(); }, 200);
+}
+function chiudiFinestre(tranne = null) {
+  if (tranne !== 'foglio' && !$('#foglio').hidden) chiudiFoglio();
+  if (tranne !== 'armadio') document.querySelector('.armadio-velo:not(.si-chiude) [data-arm="chiudi"]')?.click();
+  if (tranne !== 'cmdk') document.querySelectorAll('.cmdk-velo').forEach(el => chiudiAnimato(el));
+  if (tranne !== 'musica' && S.lettore?.dock?.classList.contains('aperto')) { S.lettore.chiudi(); _tSuonoFin = performance.now(); }
+  if (tranne !== 'pomodoro') document.querySelector('.pomodoro.aperto [data-pom="riduci"]')?.click();
+}
 function apriFoglio(html, classe = '') {
   const f = $('#foglio');
+  if (f.hidden) { chiudiFinestre('foglio'); suonoFinestra('apri'); }
+  clearTimeout(S._tFoglio); f.classList.remove('si-chiude', 'chiude');
   f.innerHTML = `<div class="foglio ${classe}" role="dialog" aria-modal="true">${html}</div>`;
   f.hidden = false;
   f.onclick = ev => { if (ev.target === f) chiudiFoglio(); };
@@ -2140,9 +2431,9 @@ function apriFoglio(html, classe = '') {
 }
 function chiudiFoglio() {
   const f = $('#foglio');
-  if (f.hidden) return;
-  f.classList.add('chiude');
-  setTimeout(() => { f.hidden = true; f.classList.remove('chiude'); f.innerHTML = ''; S._risolvi?.(false); S._risolvi = null; }, 160);
+  if (f.hidden || f.classList.contains('si-chiude')) return;
+  f.classList.add('si-chiude'); suonoFinestra('chiudi');
+  S._tFoglio = setTimeout(() => { f.hidden = true; f.classList.remove('si-chiude'); f.innerHTML = ''; S._risolvi?.(false); S._risolvi = null; }, 200);
 }
 function chiedi({ titolo, testo, ok = 'OK', annulla = 'Annulla', pericolo = false }) {
   return new Promise(risolvi => {
@@ -2180,6 +2471,17 @@ function apriImpostazioni() {
           `<button data-t="${k}" class="${(S.imp.tema || 'auto') === k ? 'attivo' : ''}">${t}</button>`).join('')}</div></div>
       <div class="imp-riga"><div><div class="imp-nome">Colore</div><div class="secondario">Il colore del fosforo. L'ultimo cerchio apre la tavolozza.</div></div>
         <div class="colori" id="imp-colori">${coloriHTML()}</div></div>
+      <div class="imp-riga"><div><div class="imp-nome">Stile del Terminale</div><div class="secondario">Varianti del tema Terminale con i loro colori e sfondi (il Colore qui sopra vale solo per Classico).</div></div>
+        <div class="segmentato" id="imp-variante">${VARIANTI.map(([k, t]) =>
+          `<button data-v="${k}" class="${(S.imp.variante || '') === k ? 'attivo' : ''}">${t}</button>`).join('')}</div></div>
+
+      <div class="imp-gruppo">Filmati e animazioni</div>
+      <div class="imp-riga colonna"><div class="imp-nome">Guarda i filmati</div><div class="secondario">Le scene che partono da sole durante lo studio, da rivedere quando vuoi (con dati di prova: i progressi non cambiano).</div>
+        <div class="galleria-film">${FILMATI.map(([k, t]) => `<button class="btn secondario piccolo" data-azione="film" data-f="${k}">${ic('play')}${esc(t)}</button>`).join('')}</div></div>
+      <div class="imp-riga"><div><div class="imp-nome">Nella puntata precedente</div><div class="secondario">Al primo avvio del giorno, il riassunto di quello che hai fatto l'ultima volta.</div></div>
+        ${siNo('puntata')}</div>
+      <div class="imp-riga"><div><div class="imp-nome">Salvaschermo</div><div class="secondario">Dopo 5 minuti senza toccare nulla: stelle, orologio e ${esc(nomePet())} che galleggia. Mai durante quiz d'esame e laboratorio.</div></div>
+        ${siNo('salvaschermo')}</div>
 
       <div class="imp-gruppo">${esc(nomePet())} e obiettivi</div>
       <div class="imp-riga"><div><div class="imp-nome">Nome del compagno</div><div class="secondario">Il personaggio che cresce con i tuoi XP.</div></div>
@@ -2257,6 +2559,10 @@ function apriImpostazioni() {
   });
   $('#imp-obiettivo').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; salvaImp({ obiettivo_xp: +b.dataset.v });
     $$('#imp-obiettivo button').forEach(x => x.classList.toggle('attivo', x === b)); S.gioco = statoGioco(); disegnaPetMini(); };
+  $('#imp-variante').onclick = ev => { const b = ev.target.closest('button'); if (!b) return;
+    salvaImp({ variante: b.dataset.v, ...(b.dataset.v && S.imp.tema !== 'hacker' ? { tema: 'hacker' } : {}) });   // le varianti sono del Terminale
+    $$('#imp-variante button').forEach(x => x.classList.toggle('attivo', x === b));
+    $$('#imp-tema button').forEach(x => x.classList.toggle('attivo', x.dataset.t === S.imp.tema)); applicaTema(); disegnaPetMini(); };
   $('#imp-tema').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; salvaImp({ tema: b.dataset.t });
     $$('#imp-tema button').forEach(x => x.classList.toggle('attivo', x === b)); applicaTema(); };
   $('#imp-data').onchange = ev => { salvaImp({ data_esame: ev.target.value }); aggiornaMini(); if (S.vista === 'oggi') renderOggi(); };
@@ -2364,7 +2670,14 @@ const AZIONI = {
   'orale-liv': d => { alternaLivello(S.o.livelli, +d.l); S.o.corrente = null; oraleProssima(); },
   'es-liv': d => { alternaLivello(S.c.livelli, +d.l); disegnaLista(); },
   'quiz-debug': () => { S.q.fase = 'debug'; renderQuiz(); },
-  'debug-esci': () => { S.debug?.distruggi(); S.debug = null; S.q.fase = 'scelta'; renderQuiz(); },
+  'studio-parsons': () => { if (S.vista !== 'quiz') vai('quiz'); S.q.fase = 'parsons'; renderQuiz(); },
+  'studio-cloze': () => { if (S.vista !== 'quiz') vai('quiz'); S.q.fase = 'cloze'; renderQuiz(); },
+  'pomodoro': () => apriPomodoro(),
+  'punti-deboli': () => apriPuntiDeboli(),
+  'deboli-via': d => { chiudiFoglio(); S.q.num = Math.max(S.q.num, 15); AZIONI['quiz-moduli'](d); },
+  'deboli-modulo': d => { chiudiFoglio(); AZIONI['quiz-modulo'](d); },
+  'deboli-es': d => { chiudiFoglio(); if (S.vista !== 'codice') vai('codice'); apriEsercizio(d.id); },
+  'debug-esci': () => { S.debug?.distruggi(); S.debug = null; S.studio?.distruggi?.(); S.studio = null; S.q.fase = 'scelta'; renderQuiz(); },
   'lab-n': d => { S.lab.n = +d.n; renderLaboratorio(); },
   'lab-minuti': d => { S.lab.minuti = +d.m; renderLaboratorio(); },
   'lab-inizia': () => labInizia(),
@@ -2390,6 +2703,7 @@ const AZIONI = {
   'apri-telefono': () => api().apri_link(linkTelefono()),
   'apri-progetto': () => api().apri_link(window.CONFIG?.linkProgetto || ''),
   'musica-apri': () => { chiudiFoglio(); S.lettore.apri(); },
+  'film': d => { chiudiFoglio(); const f = FILMATI.find(x => x[0] === d.f); if (f) setTimeout(f[2], 250); },
   'rinomina-pet': () => {
     apriFoglio(`<div class="conferma"><h3>Come si chiama il tuo compagno?</h3>
       <input class="campo" id="nuovo-nome-pet" value="${esc(S.imp.nome_pet || '')}" placeholder="Bit" maxlength="16" style="width:100%;margin:12px 0">

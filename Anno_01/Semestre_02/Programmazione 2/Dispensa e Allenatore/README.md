@@ -66,6 +66,58 @@ E sopra tutto **Bit**, il compagno di studio che si nutre dei tuoi XP.
 
 ---
 
+## Novità della versione 3.8
+
+<p align="center"><img src="immagini/pc-primoavvio.png" alt="Configurazione al primo avvio" width="88%"></p>
+
+**Configurazione guidata al primo avvio.** Sei passi: il tuo nome, la data dell'appello (o «non lo so ancora»), il docente, il tema e il colore, il nome del compagno, musica ed effetti, e un controllo del compilatore `g++` con le istruzioni se manca. Si cambia tutto in qualunque momento da *Impostazioni*.
+
+<table>
+<tr>
+<td width="33%"><img src="immagini/pc-synthwave.png" alt="Stile Synthwave"></td>
+<td width="33%"><img src="immagini/pc-blueprint.png" alt="Stile Blueprint"></td>
+<td width="33%"><img src="immagini/pc-gameboy.png" alt="Stile Game Boy"></td>
+</tr>
+<tr>
+<td><b>Synthwave.</b> Cielo viola e griglia al neon che scorre.</td>
+<td><b>Blueprint.</b> Carta millimetrata blu, da progettista.</td>
+<td><b>Game Boy.</b> Quattro verdi e matrice di punti.</td>
+</tr>
+</table>
+
+**Filmati.** Oltre all'intro, l'app ha le sue scene a tutto schermo, e durante ogni filmato la musica si ferma e poi riparte:
+
+<table>
+<tr>
+<td width="33%"><img src="immagini/film-puntata.png" alt="Nella puntata precedente"></td>
+<td width="33%"><img src="immagini/film-superato.png" alt="Esercizio superato"></td>
+<td width="33%"><img src="immagini/film-bit.png" alt="Il film di Bit"></td>
+</tr>
+<tr>
+<td><b>Nella puntata precedente…</b> Al primo avvio del giorno, il riassunto dell'ultima sessione di studio.</td>
+<td><b>Esercizio superato.</b> Il tuo codice sfila, <code>0 errori, 0 avvisi</code>, timbro.</td>
+<td><b>Il film di Bit.</b> Il viaggio del compagno stadio per stadio, con i titoli di coda delle tue statistiche.</td>
+</tr>
+</table>
+
+Poi: livello nuovo ed evoluzione, traguardi, tris di missioni, serie in fiamme, slot machine del voto, Bit arrabbiato quando salti un giorno e un salvaschermo dopo 5 minuti fermi. Tutti si riguardano da *Impostazioni → Filmati e animazioni*.
+
+<table>
+<tr>
+<td width="50%"><img src="immagini/pc-ordina.png" alt="Ordina le righe"></td>
+<td width="50%"><img src="immagini/pc-puntideboli.png" alt="Punti deboli"></td>
+</tr>
+<tr>
+<td><b>Palestra.</b> <i>Ordina le righe</i> e <i>Completa il codice</i> su funzioni vere delle soluzioni, più un <b>Pomodoro</b> (25+5 o 50+10) con tre domande di ripasso nella pausa.</td>
+<td><b>Punti deboli.</b> La padronanza di ogni modulo (quiz, orale, esercizi) e un piano «Studia questo ora» sui tre moduli più deboli.</td>
+</tr>
+</table>
+
+- 📝 **Consegne spiegate negli esercizi per VS Code**: sotto ogni traccia, le richieste una alla volta, i nomi da usare identici, il significato delle parole della traccia e l'output atteso. Spiegano *cosa* si chiede, mai *come* farlo.
+- 📊 **Indicatore** di appello, serie, livello e ora nella barra laterale, dove non copre mai i pulsanti.
+
+---
+
 ## Novità della versione 3.6
 
 <p align="center"><img src="immagini/pc-laboratorio.png" alt="Simulazione della prova di laboratorio" width="88%"></p>
@@ -89,7 +141,7 @@ E sopra tutto **Bit**, il compagno di studio che si nutre dei tuoi XP.
 - ✍️ **Editor**: chiusura automatica di parentesi e virgolette, `Shift+Alt+F` rifà i rientri nello stile della dispensa.
 - 📄 **Dispensa in PDF** dentro l'app, con l'indice dei capitoli; **appunti per modulo** e **«Ripasso pre-appello»** da stampare con i tuoi errori più frequenti.
 - 🔄 **Sincronizzazione** con un codice compresso e controllato (se WhatsApp lo taglia, viene rifiutato senza toccare nulla), un **QR** da inquadrare con il telefono e un file di backup.
-- 🎨 **Temi chiaro e scuro** rifatti con contrasti misurati (AA e AAA), **palette comandi** con `Ctrl+K` e barra di stato in stile tmux con il ritmo da tenere fino all'appello.
+- 🎨 **Temi chiaro e scuro** rifatti con contrasti misurati (AA e AAA), **palette comandi** con `Ctrl+K`.
 
 ---
 
@@ -182,7 +234,7 @@ In appendice: piano di studio, **simulazione d'esame completa**, formulario, glo
 
 1. **Scarica** la dispensa e [`Allenatore Prog2.exe`](https://github.com/KurtSixxxx/MyUniversity/releases); metti l'exe accanto alla cartella `Dispensa`.
 2. **Installa g++** con [MSYS2](https://www.msys2.org): `pacman -S mingw-w64-ucrt-x86_64-gcc`. L'app lo trova da sola (se non lo trova, *Indica g++…* nelle impostazioni).
-3. **Avvia** l'Allenatore: nome, appello, colore, nome del compagno. Fatto.
+3. **Avvia** l'Allenatore: la configurazione guidata ti chiede nome, appello, docente, colore e nome del compagno, e controlla che `g++` ci sia. Fatto.
 
 **Mac**
 

@@ -1,0 +1,122 @@
+/* =====================================================================
+   Palestra (studio.js): Ordina le righe, Completa il codice, Pomodoro,
+   Punti deboli. Solo token del tema: va bene in Chiaro, Scuro e Terminale.
+   ===================================================================== */
+
+/* scheda «Palestra» nella scelta del quiz */
+.palestra-griglia { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin-top: 10px; }
+.palestra-voce { display: grid; grid-template-columns: 22px 1fr; gap: 4px 10px; align-items: start; padding: 14px; text-align: left; font: inherit; color: var(--testo);
+  background: var(--riempi); border: 1px solid var(--linea); border-radius: var(--r-m); cursor: pointer; transition: border-color .15s, transform .15s, background .15s; }
+.palestra-voce:hover { border-color: var(--accento); background: var(--accento-tenue); transform: translateY(-2px); }
+.palestra-voce .ic { width: 20px; height: 20px; color: var(--accento-testo); grid-row: span 2; }
+.palestra-voce b { font-size: 14px; }
+.palestra-voce span { grid-column: 2; font-size: 12.5px; color: var(--testo-2); line-height: 1.4; }
+
+/* il contenitore non si allarga mai oltre la pagina: le righe lunghe scorrono dentro il codice */
+#studio-box { flex: 1; min-width: 0; }
+
+/* carta comune */
+.studio-carta { background: var(--superficie); border: 1px solid var(--bordo-card, var(--linea)); border-radius: var(--r-l); padding: 20px 22px; box-shadow: var(--ombra); }
+.st-testa { display: flex; align-items: flex-start; gap: 14px; }
+.st-testa > div:first-child { flex: 1; min-width: 0; }
+.st-testa h2 { margin: 2px 0 0; font: 650 19px var(--font-titoli); }
+.st-testa h2 code { font-family: var(--mono); color: var(--accento-testo); }
+.st-conta { font: 600 12px var(--mono); color: var(--testo-2); padding: 4px 10px; border: 1px solid var(--linea); border-radius: 99px; white-space: nowrap; }
+.st-aiuto { margin: 8px 0 14px; font-size: 13px; }
+.studio-carta .azioni { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; }
+.studio-carta .riscontro { margin-top: 14px; padding: 12px 16px; font-size: 14px; }
+.studio-carta .riscontro.ok { border-color: var(--verde); background: var(--verde-tenue); }
+.studio-carta .riscontro.no { border-color: var(--rosso); background: var(--rosso-tenue); }
+
+/* Ordina le righe */
+.parsons-codice { background: var(--editor); border: 1px solid var(--linea); border-radius: var(--r-m); padding: 8px; font: 13.5px/1.5 var(--mono); user-select: none; overflow-x: auto; overflow-y: hidden; }
+.parsons-lista { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
+/* righe lunghe: la lista è larga quanto la riga più lunga e il riquadro scorre in orizzontale tutto insieme */
+.parsons-lista, .parsons-codice > .parsons-riga.fissa { width: max-content; min-width: 100%; }
+.parsons-riga { display: flex; align-items: center; gap: 10px; padding: 5px 10px; border-radius: var(--r-s); background: var(--editor-2); border: 1px solid transparent;
+  cursor: grab; touch-action: none; transition: background .15s, border-color .15s, box-shadow .15s; position: relative; }
+.parsons-riga code { flex: 1; min-width: 0; white-space: pre; font: inherit; background: none; padding: 0; }
+.parsons-lista.trascina .parsons-riga:not(.presa) { transition: transform .16s ease, background .15s, border-color .15s; }
+.parsons-riga:hover { border-color: var(--linea-forte); }
+.parsons-riga:focus-visible { outline: 2px solid var(--accento); outline-offset: 1px; }
+.parsons-riga.fissa { cursor: default; background: transparent; opacity: .85; }
+.parsons-riga.presa { cursor: grabbing; z-index: 5; border-color: var(--accento); box-shadow: 0 10px 24px rgba(0, 0, 0, .35); background: var(--superficie-2); transition: none; opacity: 1; }
+.parsons-lista.trascina { cursor: grabbing; }
+.parsons-riga.ok { border-color: var(--verde); background: var(--verde-tenue); }
+.parsons-riga.no { border-color: var(--rosso); background: var(--rosso-tenue); animation: pr-no .35s; }
+@keyframes pr-no { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+.pr-num { width: 22px; text-align: right; color: var(--testo-3); font-size: 11.5px; flex: none; }
+.pr-presa { color: var(--testo-3); letter-spacing: -2px; flex: none; }
+.parsons-riga.fissa .pr-presa { visibility: hidden; }
+
+/* Completa il codice */
+.cloze-codice { font: 13.5px/2 var(--mono); padding: 12px 16px; background: var(--editor); border: 1px solid var(--linea); border-radius: var(--r-m); overflow: auto; margin: 0; }
+.cloze-buco { font: inherit; color: var(--testo); background: var(--accento-tenue); border: 0; border-bottom: 2px solid var(--accento); border-radius: 3px 3px 0 0;
+  padding: 0 3px; margin: 0 1px; height: 1.5em; vertical-align: baseline; outline: none; }
+.cloze-buco:focus { background: var(--selezione, var(--accento-tenue)); box-shadow: 0 0 0 2px var(--accento); }
+.cloze-buco.ok { background: var(--verde-tenue); border-color: var(--verde); color: var(--verde-testo); }
+.cloze-buco.no { background: var(--rosso-tenue); border-color: var(--rosso); color: var(--rosso-testo); text-decoration: line-through; }
+.cloze-era { display: inline-block; margin: 0 4px 0 2px; padding: 0 5px; border-radius: 3px; font-weight: 700; background: var(--verde); color: var(--su-verde, #fff); }
+
+/* Pomodoro: finestrella in basso a destra, accanto alla postazione di Bit (gli avvisi stanno al centro) */
+.pomodoro { position: fixed; right: 132px; bottom: 18px; z-index: 900; width: 300px; transform: translateY(20px); opacity: 0;
+  background: var(--superficie); border: 1px solid var(--linea-forte); border-radius: var(--r-l); box-shadow: var(--ombra-alta);
+  transition: transform .25s var(--curva), opacity .25s, width .25s var(--curva); }
+.pomodoro.entra { transform: none; opacity: 1; }
+.pomodoro.aperto { width: 360px; }
+.pomodoro.si-chiude { animation: pom-esce .2s ease-in forwards; }
+@keyframes pom-esce { to { transform: translateY(20px) scale(.96); opacity: 0; } }
+.pom-testa { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 8px; }
+.pom-anello { --p: 0; flex: none; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center;
+  background: conic-gradient(var(--rosso) calc(var(--p) * 360deg), var(--riempi-2) 0); }
+.pomodoro[data-fase="pausa"] .pom-anello, .pomodoro[data-fase="fine"] .pom-anello { background: conic-gradient(var(--verde) calc(var(--p) * 360deg), var(--riempi-2) 0); }
+.pom-pet { width: 44px; height: 44px; border-radius: 50%; background: var(--superficie); display: grid; place-items: center; overflow: hidden; }
+.pom-pet .pet-svg { width: 40px; height: 40px; }
+.pom-info { flex: 1; display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.pom-info b { font-size: 12px; color: var(--testo-2); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+.pom-tempo { font: 700 24px var(--mono); font-variant-numeric: tabular-nums; }
+.pomodoro[data-fase="lavoro"] .pom-tempo { color: var(--rosso-testo); }
+.pomodoro[data-fase="pausa"] .pom-tempo { color: var(--verde-testo); }
+.pom-stato { font-size: 11px; color: var(--arancio-testo); }
+.pom-x { width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--linea); background: none; color: var(--testo-2); font-size: 16px; cursor: pointer; flex: none; }
+.pom-x:hover { color: var(--testo); border-color: var(--linea-forte); }
+.pom-corpo { padding: 0 14px 14px; font-size: 13.5px; animation: entra .25s var(--curva); }
+.pom-corpo p { margin: 4px 0 10px; line-height: 1.45; }
+.pom-corpo .segmentato { margin-bottom: 10px; }
+.pom-corpo .btn.largo { width: 100%; justify-content: center; }
+.pom-corpo .azioni { display: flex; gap: 8px; }
+.pom-q { display: flex; flex-direction: column; gap: 6px; max-height: 52vh; overflow: auto; }
+.pom-dom { font-size: 13.5px; line-height: 1.45; margin: 2px 0 4px; }
+.pom-dom pre { font-size: 12px; max-height: 160px; overflow: auto; }
+.pom-q .opzione { padding: 8px 10px; font-size: 13px; }
+.pom-q .opzione .lettera { width: 24px; height: 24px; font-size: 12px; }
+.pom-q > .btn { align-self: flex-end; margin-top: 4px; }
+.pomodoro[data-fase="lavoro"]:not(.aperto) .pom-anello { animation: pom-batte 2s ease-in-out infinite; }
+@keyframes pom-batte { 50% { box-shadow: 0 0 0 4px rgba(255, 80, 80, .18); } }
+
+/* Punti deboli */
+.deboli { display: flex; flex-direction: column; gap: 14px; padding-right: 4px; }
+.deboli-piano { padding: 16px 18px; border: 1px solid var(--accento); background: var(--accento-tenue); }
+.deboli-piano ol { margin: 8px 0 12px; padding-left: 22px; line-height: 1.6; }
+.deboli-piano .azioni { display: flex; gap: 8px; flex-wrap: wrap; }
+.deboli-tabella { display: flex; flex-direction: column; gap: 6px; }
+.deboli-riga { display: grid; grid-template-columns: 190px 1fr auto; grid-template-rows: auto auto; gap: 2px 14px; align-items: center; padding: 10px 12px;
+  border: 1px solid var(--linea); border-radius: var(--r-m); background: var(--superficie); }
+.deboli-riga.caldo { border-color: var(--rosso); }
+.deboli-nome { grid-row: span 2; font-size: 13.5px; }
+.deboli-barra { position: relative; height: 16px; border-radius: 99px; background: var(--riempi-2); overflow: hidden; }
+.deboli-barra i { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: linear-gradient(90deg, var(--rosso), var(--arancio) 50%, var(--verde)); background-size: 300px 100%;
+  animation: deboli-cresce .7s var(--curva) backwards; }
+.deboli-riga:nth-child(n) .deboli-barra i { animation-delay: calc(var(--k, 0) * 40ms); }
+@keyframes deboli-cresce { from { width: 0; } }
+.deboli-barra span { position: relative; padding-left: 8px; font: 700 11px/16px var(--mono); color: var(--testo); text-shadow: 0 0 3px var(--superficie); }
+.deboli-dati { grid-column: 2; font-size: 12px; }
+.deboli-riga > .btn { grid-row: span 2; grid-column: 3; }
+.rosso { color: var(--rosso-testo); }
+@media (max-width: 720px) {
+  .deboli-riga { grid-template-columns: 1fr auto; }
+  .deboli-nome { grid-row: auto; grid-column: 1 / -1; }
+  .deboli-dati { grid-column: 1; }
+  .deboli-riga > .btn { grid-row: 2 / 4; grid-column: 2; }
+  .pomodoro, .pomodoro.aperto { width: calc(100vw - 24px); right: 12px; }
+}

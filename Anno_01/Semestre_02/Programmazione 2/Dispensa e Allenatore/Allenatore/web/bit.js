@@ -35,7 +35,7 @@
      Umore «di evento» (solo sul momento): triste = errore al quiz o compilazione fallita. */
   const UMORI = { neutro: 'neutro', felice: 'felice', euforico: 'euforico', triste: 'triste', affamato: 'affamato', dorme: 'a riposo',
     // espressioni delle reazioni (non sono umori)
-    sbadiglio: 'annoiato', mangia: 'a pranzo di XP', errore: 'in crash', tranquillo: 'neutro' };
+    sbadiglio: 'annoiato', mangia: 'a pranzo di XP', errore: 'in crash', tranquillo: 'neutro', arrabbiato: 'arrabbiato' };
   function umoreBase(st) {
     if (st.giorniFermo != null && st.giorniFermo >= 4) return 'dorme';
     if (st.giorniFermo != null && st.giorniFermo >= 2) return 'affamato';
@@ -98,7 +98,7 @@
         '......ODDBBB', '.......OODDD', '.........OOO'],
       extra: [[11, 7, 'A'], [12, 7, 'A'], [11, 8, 'A'], [7, 11, 'A'], [8, 11, 'A'], [8, 12, 'A'], [15, 10, 'A'], [16, 10, 'A'], [16, 11, 'A'],
         [12, 14, 'A'], [13, 14, 'A'], [13, 15, 'A'], [17, 13, 'D'], [17, 14, 'D'], [16, 15, 'D'], [17, 15, 'D'], [16, 16, 'D'], [15, 17, 'D']],
-      occhi: [[9, 12], [13, 12]], bocca: null, guance: null, pancia: [18, 15], testa: [16, 3] },
+      occhi: [[9, 12], [13, 12]], bocca: null, guance: null, pancia: [18, 15], testa: [16, 3], collo: 15 },
     { // 1 Bit
       righe: ['', '', '', '', '', '', '', '........OOOO', '......OOLLBB', '.....OLLBBBB', '....OLBBBBBB', '....OBBBBBBB', '...OBBBBBBBB',
         '...OBBBBBBBB', '...OBBBBBBBB', '...OBBBBBBBB', '...ODBBBBBBB', '....ODBBBBBB', '....ODDBBBBB', '.....OODDDDD', '......OOOOOO',
@@ -122,7 +122,7 @@
         '....OKKKKKKK', '....ODDDDDDD', '....OBBBBBBB', 'OAAAAOBBBBBB', 'OAAAAOBBBBBB', '.OOOOOBBBBGG', '.....OBBBBGG', '.....OBBBBBB',
         '.....ODBBBBB', '.....ODDBBBB', '.....OODDDDD', '......OOOOOO', '......OAAO..', '......OOOO..'],
       extra: [],
-      occhi: [[8, 8], [14, 8]], bocca: [11, 11], guance: null, visiera: true, pancia: [20, 17], testa: [17, 1] },
+      occhi: [[8, 8], [14, 8]], bocca: [11, 11], guance: null, visiera: true, pancia: [20, 17], testa: [17, 1], collo: 15 },
     { // 5 Gigabyte
       righe: ['', '......G...G.', '......GG.GGG', '......GGGGGG', '......GAGGGA', '.....OOOOOOO', '....OLLBBBBB', '...OLBBBBBBB',
         '...OBBBBBBBB', '..OBBBBBBBBB', '..OBBBBBBBBB', '..OBBBBBBBBB', '..OBBBBBBBBB', 'SSOBBBBBBBBB', 'SSODBBBBBBBB', 'SSODBBBBBBBB',
@@ -186,7 +186,7 @@
   }
 
   const ALONE = { euforico: '#ffd447', felice: '#36e2b4', neutro: 'B', tranquillo: 'B', affamato: '#ff9f1a', dorme: '#3d5bd9',
-    errore: '#ff3b5c', triste: '#8a6cff', sbadiglio: 'B', mangia: '#ffd447' };
+    errore: '#ff3b5c', triste: '#8a6cff', sbadiglio: 'B', mangia: '#ffd447', arrabbiato: '#ff2a3d' };
   /* aura energetica attorno a Bit: anelli a gradini (stile 8 bit) + particelle; il CSS la anima per umore */
   const AURA_PART = [[-1, 6], [24, 9], [1, 19], [23, 17], [5, 1], [19, 2], [-2, 13], [25, 22]];
   function aura(umore, colore) {
@@ -200,10 +200,14 @@
   function geometria(px, sp) {
     let cima = 0;
     for (let y = 0; y < 24; y++) { let n = 0; for (let x = 0; x < 24; x++) if (px.get(x + ',' + y) === 'O') n++; if (n >= 4) { cima = y; break; } }
-    const riga = y => { let a = 99, b = -1; for (let x = 0; x < 24; x++) if (px.has(x + ',' + y)) { a = Math.min(a, x); b = Math.max(b, x); } return [a, b]; };
+    const CORPO = 'OBLDGK';
+    const riga = y => { let a = 99, b = -1; for (let x = 0; x < 24; x++) if (CORPO.includes(px.get(x + ',' + y))) { a = Math.min(a, x); b = Math.max(b, x); }
+      return b < 0 ? [12, 11] : [a, b]; };
     const [, ey] = sp.occhi[0];
-    const collo = sp.bocca ? sp.bocca[1] + 3 : ey + 5;
-    return { cima, riga, collo };
+    const collo = sp.collo ?? (sp.bocca ? sp.bocca[1] + 3 : ey + 5);
+    // mezza larghezza della testa poco sotto la cima: i cappelli si adattano (stretti sull'Uovo, larghi sul Gigabyte)
+    const [ta, tb] = riga(cima + 2), meta = Math.max(4, Math.min(7, Math.round((tb - ta + 1) / 2) + 1));
+    return { cima, riga, collo, meta };
   }
 
   /* accessori dell'Armadio, disegnati sopra il viso */
@@ -217,16 +221,25 @@
       case 'monocolo':   // anello d'oro sull'occhio destro, catenella che pende
         return rect(rx - 1, ry - 1, 4, 1, C.G) + rect(rx - 1, ry + 2, 4, 1, C.G) + rect(rx - 1, ry, 1, 2, C.G) + rect(rx + 2, ry, 1, 2, C.G)
           + rect(rx + 2, ry + 3, 1, 1, C.G) + rect(rx + 3, ry + 4, 1, 2, C.G) + rect(rx + 2, ry + 6, 1, 1, C.G);
-      case 'laurea': {   // tocco da laurea con nappa dorata
-        const t = g.cima;
-        return rect(cx - 4, t - 2, 8, 2, '#2c3352') + rect(cx - 7, t - 4, 14, 2, '#2c3352') + rect(cx - 6, t - 4, 12, 1, '#6370a8') + rect(cx - 7, t - 3, 14, 1, '#1d2238')
-          + rect(cx - 1, t - 5, 2, 1, C.G) + rect(cx + 5, t - 3, 1, 3, C.G) + rect(cx + 4, t, 3, 1, C.G);
+      case 'laurea': {   // tocco da laurea con nappa dorata, largo quanto la testa
+        const t = g.cima, w = g.meta, c = Math.max(3, w - 3);
+        return rect(cx - c, t - 2, 2 * c, 2, '#2c3352') + rect(cx - w, t - 4, 2 * w, 2, '#2c3352') + rect(cx - w + 1, t - 4, 2 * w - 2, 1, '#6370a8') + rect(cx - w, t - 3, 2 * w, 1, '#1d2238')
+          + rect(cx - 1, t - 5, 2, 1, C.G) + rect(cx + w - 2, t - 3, 1, 3, C.G) + rect(cx + w - 3, t, 3, 1, C.G);
       }
-      case 'cuffie': {   // archetto sopra la testa e padiglioni ai lati, all'altezza degli occhi
-        const [a, b] = g.riga(ly), t = g.cima;
-        const n = '#4a5272', l = '#7c86ad';
-        return rect(a - 2, ly - 1, 3, 5, n) + rect(a - 1, ly, 1, 3, C.A) + rect(b, ly - 1, 3, 5, n) + rect(b + 1, ly, 1, 3, C.A)
-          + rect(a - 1, t - 2, b - a + 3, 1, n) + rect(a, t - 2, b - a + 1, 1, l) + rect(a - 2, t - 1, 1, ly - t, n) + rect(b + 2, t - 1, 1, ly - t, n);
+      case 'cuffie': {   // archetto che segue il contorno della testa (un pixel fuori) e padiglioni sui lati, all'altezza degli occhi
+        const t = g.cima, n = '#4a5272', l = '#7c86ad', y0 = ly - 1;
+        const [a0, b0] = g.riga(t);
+        let r = rect(a0, t - 1, b0 - a0 + 1, 1, n) + rect(a0 + 1, t - 1, Math.max(1, b0 - a0 - 1), 1, l);
+        let pa = a0, pb = b0;
+        for (let y = t; y < y0; y++) {
+          const [a, b] = g.riga(y);
+          // dove il contorno si allarga di colpo, il filo scende in diagonale senza buchi
+          for (let x = Math.min(a, pa) - 1; x <= Math.max(a, pa) - 1; x++) r += rect(x, y, 1, 1, n);
+          for (let x = Math.min(b, pb) + 1; x <= Math.max(b, pb) + 1; x++) r += rect(x, y, 1, 1, n);
+          pa = a; pb = b;
+        }
+        const [a, b] = g.riga(ly);
+        return r + rect(a - 2, y0, 3, 5, n) + rect(a - 1, y0 + 1, 1, 3, C.A) + rect(b, y0, 3, 5, n) + rect(b + 1, y0 + 1, 1, 3, C.A);
       }
       case 'sciarpa': {   // sciarpa blu C++ a righe bianche, con un capo che pende
         const y = g.collo, [a, b] = g.riga(y);
@@ -239,8 +252,8 @@
         return rect(mx - 2, my - 1, 6, 1, C.K) + rect(mx - 3, my - 2, 1, 1, C.K) + rect(mx + 4, my - 2, 1, 1, C.K) + rect(mx, my - 2, 2, 1, C.K);
       }
       case 'elmetto': {   // casco giallo da cantiere con lampada: il debugger va in miniera
-        const t = g.cima;
-        return rect(cx - 6, t - 3, 12, 3, '#ffcc00') + rect(cx - 5, t - 4, 10, 1, '#ffcc00') + rect(cx - 7, t - 1, 14, 1, '#d9a400')
+        const t = g.cima, w = Math.max(4, g.meta - 1);
+        return rect(cx - w, t - 3, 2 * w, 3, '#ffcc00') + rect(cx - w + 1, t - 4, 2 * w - 2, 1, '#ffcc00') + rect(cx - w - 1, t - 1, 2 * w + 2, 1, '#d9a400')
           + rect(cx - 1, t - 4, 2, 3, '#d9a400') + rect(cx - 1, t - 5, 2, 1, '#fff6a0') + rect(cx - 4, t - 3, 2, 1, '#fff2b3');
       }
       case 'alloro': {   // corona d'alloro: foglie verdi tutto attorno alla testa, nastro rosso dietro
@@ -253,7 +266,8 @@
         const t = g.cima;
         let r = '';
         for (let k = 0; k < 7; k++) r += rect(cx - 1 - k, t - 8 + k, 2 + 2 * k, 1, k % 3 === 1 ? '#5b2a9e' : '#7b3fd1');
-        return r + rect(cx - 8, t - 1, 16, 1, '#4a1f85') + rect(cx + 1, t - 6, 1, 1, '#ffd447') + rect(cx - 3, t - 4, 1, 1, '#ffd447')
+        const w = Math.max(6, g.meta + 1);
+        return r + rect(cx - w, t - 1, 2 * w, 1, '#4a1f85') + rect(cx + 1, t - 6, 1, 1, '#ffd447') + rect(cx - 3, t - 4, 1, 1, '#ffd447')
           + rect(cx + 2, t - 3, 3, 1, '#ffffff') + rect(cx + 3, t - 4, 1, 3, '#ffffff') + rect(cx - 1, t - 9, 1, 1, '#ffd447');
       }
       case 'benda': {   // benda da pirata sull'occhio sinistro, laccio in diagonale
@@ -333,7 +347,9 @@
     let occhi = '', aperti = false;
     sp.occhi.forEach(([x, y], i) => {
       const sx = i === 0 ? x - 1 : x;   // gli occhi larghi 3 si allargano verso l'esterno
-      if (umore === 'errore') occhi += rect(sx, y - 1, 1, 1, '#ff3b5c') + rect(sx + 2, y - 1, 1, 1, '#ff3b5c') + rect(sx + 1, y, 1, 1, '#ff3b5c')
+      if (umore === 'arrabbiato') occhi += (i === 0 ? rect(sx, y - 3, 1, 1, scuro) + rect(sx + 1, y - 2, 1, 1, scuro) + rect(sx + 2, y - 1, 1, 1, scuro)
+          : rect(sx, y - 1, 1, 1, scuro) + rect(sx + 1, y - 2, 1, 1, scuro) + rect(sx + 2, y - 3, 1, 1, scuro)) + rect(sx, y, 3, 2, scuro) + rect(sx + (i ? 0 : 2), y, 1, 1, '#ff3b5c');
+      else if (umore === 'errore') occhi += rect(sx, y - 1, 1, 1, '#ff3b5c') + rect(sx + 2, y - 1, 1, 1, '#ff3b5c') + rect(sx + 1, y, 1, 1, '#ff3b5c')
         + rect(sx, y + 1, 1, 1, '#ff3b5c') + rect(sx + 2, y + 1, 1, 1, '#ff3b5c');
       else if (chiusi) occhi += rect(sx, y + 1, 3, 1, scuro);
       else if (faccia === 'stelle' || faccia === 'meraviglia') occhi += rect(sx + 1, y - 1, 1, 3, C.G) + rect(sx, y, 3, 1, C.G);
@@ -355,7 +371,8 @@
     let bocca = '';
     if (sp.bocca) {
       const [x, y] = sp.bocca;
-      if (umore === 'euforico') bocca = rect(x - 1, y, 4, 1, C.P) + rect(x, y + 1, 2, 1, C.R);
+      if (umore === 'arrabbiato') bocca = rect(x - 2, y, 6, 3, C.P) + rect(x - 1, y + 1, 4, 1, '#ffffff') + rect(x, y + 1, 1, 1, C.P) + rect(x + 2, y + 1, 1, 1, C.P);
+      else if (umore === 'euforico') bocca = rect(x - 1, y, 4, 1, C.P) + rect(x, y + 1, 2, 1, C.R);
       else if (umore === 'felice' && !faccia) bocca = rect(x - 1, y, 1, 1, C.P) + rect(x, y + 1, 2, 1, C.P) + rect(x + 2, y, 1, 1, C.P);
       else if (umore === 'affamato') bocca = rect(x, y, 2, 2, C.P);
       else if (umore === 'dorme') bocca = rect(x - 1, y, 1, 1, C.P) + rect(x, y + 1, 1, 1, C.P) + rect(x + 1, y, 1, 1, C.P) + rect(x + 2, y + 1, 1, 1, C.P);
@@ -490,6 +507,10 @@
     stomaco: ['........', '.##..##.', '#..##..#', '#......#', '.#.##.#.', '..#..#..', '...##...', '........'],
     lucchetto: ['..####..', '.#....#.', '.#....#.', '########', '###..###', '###..###', '########', '########'],
     stampella: ['...##...', '..#..#..', '.....#..', '....#...', '...#....', '.######.', '#......#', '########'],
+    calendario: ['.#....#.', '########', '#......#', '########', '#.#.#.##', '#......#', '#.#.####', '########'],
+    fiamma: ['...#....', '...##...', '..###...', '..####.#', '.#####.#', '.##.####', '.#...##.', '..####..'],
+    rabbia: ['##....##', '.##..##.', '..#..#..', '........', '........', '..#..#..', '.##..##.', '##....##'],
+    pomodoro: ['..#.#...', '...#....', '.######.', '########', '########', '########', '.######.', '..####..'],
   };
   function iconaPixel(nome, lato = 16, classe = 'cmp-icona') {
     const r = ICONE[nome]; if (!r) return '';
@@ -499,25 +520,31 @@
   }
   const escHTML = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-  /* apriArmadio({ stato, prog, imp, nome, colore, salva(scelte), chiuso(), musica: { entra(), esci() }, suono(tipo) })
-     Il Guardaroba: cornice a pixel, un'asta con le grucce (una per capo), Bit al centro su una pedana,
-     schede per palette / accessori / espressioni. Provare un capo: tendina, saltello e commento.
-     La musica passa al tema del guardaroba e torna quella di prima all'uscita (musica.js). */
+  /* apriArmadio({ stato, prog, imp, nome, colore, salva(scelte), chiuso(), musica: { entra(), esci() }, suono(tipo), audio })
+     Il Guardaroba è una stanza vera: a sinistra il CAMERINO (specchio con le lampadine, tappeto, pedana,
+     tenda di velluto che si chiude durante il cambio), a destra l'ARMADIO di legno con le ante che si aprono
+     all'ingresso e un ripiano con la sua asta cromata per ogni fila di grucce.
+     Provare un capo: la gruccia si stacca e vola nel camerino, la tenda si chiude, dietro si vede l'ombra
+     di Bit che si cambia, la tenda si riapre e uno scanner «stampa» il nuovo look (Cinema.vestito), flash.
+     Musica: tema «da ascensore» (musica.js) al posto di quella dell'utente, che riprende all'uscita;
+     un «din-don» da ascensore all'apertura. */
   const NOMI_SLOT = { testa: 'testa', occhi: 'occhi', viso: 'viso', collo: 'collo', mano: 'in mano', schiena: 'schiena', alone: 'sopra la testa' };
   const gruccia = colore => `<svg class="gr-gruccia" viewBox="0 0 24 12" shape-rendering="crispEdges" aria-hidden="true">
     <rect x="11" y="0" width="2" height="1" fill="currentColor"/><rect x="13" y="1" width="1" height="2" fill="currentColor"/><rect x="11" y="3" width="2" height="1" fill="currentColor"/>
     <rect x="10" y="4" width="4" height="1" fill="currentColor"/><rect x="6" y="5" width="4" height="1" fill="currentColor"/><rect x="14" y="5" width="4" height="1" fill="currentColor"/>
     <rect x="2" y="6" width="4" height="1" fill="currentColor"/><rect x="18" y="6" width="4" height="1" fill="currentColor"/><rect x="1" y="7" width="22" height="1" fill="${colore}"/></svg>`;
+  const lampadine = n => Array.from({ length: n }, (_, i) => `<i style="--k:${i}"></i>`).join('');
   function apriArmadio(o) {
     document.querySelector('.armadio-velo')?.remove();
     const st = o.stato, indice = indiceStadio(st.livello);
-    let scheda = 'palette', scelte = armadio(st, o.prog, o.imp).scelte, stopPioggia = () => {}, tFumetto = null;
+    let scheda = 'palette', scelte = armadio(st, o.prog, o.imp).scelte, stopPioggia = () => {}, tFumetto = null, occupato = false;
     const carattere = indice >= 4 ? 'senior' : 'giovane';
     const velo = document.createElement('div');
     velo.className = 'armadio-velo';
     velo.setAttribute('role', 'dialog'); velo.setAttribute('aria-modal', 'true'); velo.setAttribute('aria-label', `Guardaroba di ${o.nome}`);
     document.body.appendChild(velo);
     o.musica?.entra?.();
+    const au = window.Cinema?.suoni(o.audio) || null;   // suoni della stanza (tenda, scanner, din-don)
     const opzDi = sc => ({ colore: o.colore, palette: sc.palette, faccia: sc.faccia, accessori: Object.fromEntries(SLOT.map(k => [k, sc[k]])) });
     const svg = (sc, lato, umore = 'neutro', classe = '', aura = false) => svgPet(indice, umore, { ...opzDi(sc), lato, classe, aura });
     const indossa = (sc, v) => {
@@ -529,75 +556,106 @@
     };
     const indossato = (sc, v) => v.tipo === 'palette' ? sc.palette === v.id : v.tipo === 'facce' ? sc.faccia === v.id : sc[v.slot] === v.id;
     const pioggia = () => {
-      stopPioggia();
+      stopPioggia(); stopPioggia = () => {};
       const c = velo.querySelector('.gr-pioggia');
       if (c && PALETTE.find(p => p.id === scelte.palette)?.pioggia) stopPioggia = pioggiaHex(c);
     };
-    const disegna = () => {
-      const t = armadio(st, o.prog, { ...o.imp, armadio: scelte });
-      const voci = t[scheda];
-      const addosso = [PALETTE.find(p => p.id === scelte.palette)?.nome, FACCE.find(f => f.id === scelte.faccia)?.ascii,
-        ...SLOT.map(sl => ACCESSORI.find(a => a.id === scelte[sl])?.nome)].filter(Boolean);
-      const colGr = { palette: '#c792ea', accessori: '#ffcb6b', facce: '#89ddff' }[scheda];
-      velo.innerHTML = `<div class="armadio guardaroba">
+    const t0 = armadio(st, o.prog, o.imp);
+    velo.innerHTML = `<div class="armadio guardaroba stanza">
         <header class="gr-testa">
           <div class="gr-insegna">${iconaPixel('stampella', 14, 'arm-ic')}<span>GUARDAROBA</span></div>
           <h2>Il camerino di ${escHTML(o.nome)}</h2>
-          <span class="arm-conta">${t.sbloccati.length}/${t.totale} capi sbloccati</span>
+          <span class="arm-conta">${t0.sbloccati.length}/${t0.totale} capi sbloccati</span>
           <button class="arm-chiudi" data-arm="chiudi" aria-label="Chiudi (Esc)">×</button>
         </header>
         <div class="gr-corpo">
           <div class="gr-camerino">
-            <canvas class="gr-pioggia" aria-hidden="true"></canvas>
+            <div class="gr-specchio"><span class="gr-lampadine sopra">${lampadine(9)}</span><span class="gr-lampadine sx">${lampadine(6)}</span><span class="gr-lampadine dx">${lampadine(6)}</span>
+              <canvas class="gr-pioggia" aria-hidden="true"></canvas><i class="gr-faro" aria-hidden="true"></i>
+              <div class="gr-bit"></div><div class="gr-pedana" aria-hidden="true"></div></div>
+            <div class="gr-tappeto" aria-hidden="true"></div>
+            <div class="gr-tenda" aria-hidden="true"><i class="gr-bastone"></i><i class="gr-telo sx"></i><i class="gr-telo dx"></i><i class="gr-ombra"></i></div>
             <div class="gr-fumetto" aria-live="polite"></div>
-            <div class="gr-bit">${svg(scelte, 184, 'felice', '', true)}</div>
-            <div class="gr-pedana" aria-hidden="true"></div>
-            <div class="gr-tendina" aria-hidden="true"></div>
-            <div class="arm-addosso">${addosso.map(x => `<span>${escHTML(x)}</span>`).join('')}</div>
+            <div class="arm-addosso"></div>
             <button class="arm-btn" data-arm="spoglia">Togli tutto</button>
           </div>
-          <div class="gr-negozio">
-            <div class="arm-schede" role="tablist">${[['palette', 'Palette'], ['accessori', 'Accessori'], ['facce', 'Espressioni']].map(([k, n]) =>
-              `<button role="tab" aria-selected="${k === scheda}" class="${k === scheda ? 'attiva' : ''}" data-arm="scheda" data-k="${k}">${n}</button>`).join('')}</div>
-            ${scheda === 'facce' ? '<p class="arm-nota">L\'espressione si vede quando Bit è neutro o felice: nelle reazioni prevale la sua faccia del momento.</p>' : ''}
-            <div class="gr-asta"><i class="gr-barra"></i>
-              <div class="gr-grucce">${voci.map(v => {
-                const su = indossato(scelte, v);
-                const prova = indossa({ ...SCELTE_VUOTE, palette: scelte.palette }, v);
-                return `<button class="gr-capo ${v.ok ? 'ok' : 'chiuso'} ${su ? 'su' : ''}" data-arm="voce" data-id="${v.id}" aria-pressed="${su}"
-                  ${v.ok ? '' : 'aria-disabled="true"'} title="${escHTML(v.ok ? v.descr : v.req)}">
-                  ${gruccia(colGr)}
-                  <span class="gr-cartellino">${v.ok ? svg(prova, 58) : svgPet(indice, 'neutro', { lato: 58, silhouette: true })}${v.ok ? '' : iconaPixel('lucchetto', 16, 'arm-lucchetto')}</span>
-                  <b>${escHTML(v.ok ? v.nome : '???')}${v.ok && v.ascii ? ` <code>${escHTML(v.ascii)}</code>` : ''}</b>
-                  <small>${v.ok ? (su ? (v.tipo === 'accessori' ? `Indossato · ${NOMI_SLOT[v.slot]}` : 'In uso') : v.tipo === 'accessori' ? NOMI_SLOT[v.slot] : '') : escHTML(v.req)}</small>
-                  ${!v.ok && v.prog ? `<i class="arm-barra"><i style="width:${Math.round(100 * v.prog[0] / Math.max(1, v.prog[1]))}%"></i></i>` : ''}
-                </button>`;
-              }).join('')}</div></div>
+          <div class="gr-mobile">
+            <div class="arm-schede gr-cassetti" role="tablist">${[['palette', 'Palette'], ['accessori', 'Accessori'], ['facce', 'Espressioni']].map(([k, n]) =>
+              `<button role="tab" data-arm="scheda" data-k="${k}"><i class="gr-pomello"></i>${n}</button>`).join('')}</div>
+            <div class="gr-interno"><div class="gr-asta"><div class="gr-grucce"></div></div></div>
+            <div class="gr-anta sx" aria-hidden="true"><i></i></div><div class="gr-anta dx" aria-hidden="true"><i></i></div>
           </div>
         </div>
       </div>`;
-      pioggia();
+    const $v = s => velo.querySelector(s);
+    const addosso = () => [PALETTE.find(p => p.id === scelte.palette)?.nome, FACCE.find(f => f.id === scelte.faccia)?.ascii,
+      ...SLOT.map(sl => ACCESSORI.find(a => a.id === scelte[sl])?.nome)].filter(Boolean);
+    const disegnaBit = () => { $v('.gr-bit').innerHTML = svg(scelte, 176, 'felice', '', true); $v('.arm-addosso').innerHTML = addosso().map(x => `<span>${escHTML(x)}</span>`).join(''); pioggia(); };
+    const disegnaArmadio = () => {
+      const t = armadio(st, o.prog, { ...o.imp, armadio: scelte });
+      const colGr = { palette: '#c792ea', accessori: '#ffcb6b', facce: '#89ddff' }[scheda];
+      velo.querySelectorAll('.gr-cassetti button').forEach(b => { const su = b.dataset.k === scheda; b.classList.toggle('attiva', su); b.setAttribute('aria-selected', su); });
+      $v('.gr-grucce').innerHTML = (scheda === 'facce' ? '<p class="arm-nota">L\'espressione si vede quando Bit è neutro o felice: nelle reazioni prevale la sua faccia del momento.</p>' : '')
+        + t[scheda].map((v, k) => {
+          const su = indossato(scelte, v);
+          const prova = indossa({ ...SCELTE_VUOTE, palette: scelte.palette }, v);
+          return `<button class="gr-capo ${v.ok ? 'ok' : 'chiuso'} ${su ? 'su' : ''}" style="--k:${k}" data-arm="voce" data-id="${v.id}" aria-pressed="${su}"
+            ${v.ok ? '' : 'aria-disabled="true"'} title="${escHTML(v.ok ? v.descr : v.req)}">
+            ${gruccia(colGr)}
+            <span class="gr-cartellino">${v.ok ? svg(prova, 58) : svgPet(indice, 'neutro', { lato: 58, silhouette: true })}${v.ok ? '' : iconaPixel('lucchetto', 16, 'arm-lucchetto')}</span>
+            <b>${escHTML(v.ok ? v.nome : '???')}${v.ok && v.ascii ? ` <code>${escHTML(v.ascii)}</code>` : ''}</b>
+            <small>${v.ok ? (su ? (v.tipo === 'accessori' ? `Indossato · ${NOMI_SLOT[v.slot]}` : 'In uso') : v.tipo === 'accessori' ? NOMI_SLOT[v.slot] : '') : escHTML(v.req)}</small>
+            ${!v.ok && v.prog ? `<i class="arm-barra"><i style="width:${Math.round(100 * v.prog[0] / Math.max(1, v.prog[1]))}%"></i></i>` : ''}
+          </button>`;
+        }).join('');
+      const g = $v('.gr-grucce'); g.classList.remove('arriva'); void g.offsetWidth; g.classList.add('arriva');
     };
     const parla = testo => {
-      const f = velo.querySelector('.gr-fumetto'); if (!f) return;
+      const f = $v('.gr-fumetto'); if (!f) return;
       f.textContent = testo; f.classList.remove('vede'); void f.offsetWidth; f.classList.add('vede');
-      clearTimeout(tFumetto); tFumetto = setTimeout(() => f.classList.remove('vede'), 2600);
+      clearTimeout(tFumetto); tFumetto = setTimeout(() => f.classList.remove('vede'), 2800);
     };
-    const prova = (v) => {
-      const cam = velo.querySelector('.gr-camerino');
-      cam.classList.remove('cambio'); void cam.offsetWidth; cam.classList.add('cambio');
-      o.suono?.('xp');
-      setTimeout(() => {
-        disegna();
-        const nuovo = velo.querySelector('.gr-camerino');
-        nuovo.classList.add('dopo-cambio');
-        setTimeout(() => nuovo.classList.remove('dopo-cambio'), 650);   // il lampo non resta attaccato
-        nuovo.querySelector('.pet-svg')?.classList.add('salta');
-        const frasi = BATTUTE[carattere].guardaroba || BATTUTE.giovane.guardaroba;
-        parla(Math.random() < .5 ? `${v.nome}${v.ascii ? ' ' + v.ascii : ''}? ${scegli(frasi)}` : scegli(frasi));
-      }, 260);
+    const attendi = ms => new Promise(r => setTimeout(r, ms));
+    /* la gruccia vola dall'armadio al camerino */
+    const vola = bottone => {
+      const da = bottone.querySelector('.gr-cartellino')?.getBoundingClientRect(), a = $v('.gr-bit').getBoundingClientRect();
+      if (!da) return;
+      const f = bottone.cloneNode(true); f.className = 'gr-volo'; f.removeAttribute('data-arm');
+      f.style.left = da.left + 'px'; f.style.top = (da.top - 30) + 'px';
+      f.style.setProperty('--dx', (a.left + a.width / 2 - da.left - da.width / 2) + 'px');
+      f.style.setProperty('--dy', (a.top + a.height / 3 - da.top) + 'px');
+      document.body.appendChild(f);
+      setTimeout(() => f.remove(), 700);
     };
-    const chiudi = () => { stopPioggia(); clearTimeout(tFumetto); velo.remove(); removeEventListener('keydown', tasto, true); o.musica?.esci?.(); o.chiuso?.(); };
+    /* il cambio: tenda che si chiude, ombra che si cambia, tenda che si riapre, scanner, flash, posa */
+    const cambio = async (v, bottone) => {
+      if (occupato) return; occupato = true;
+      const cam = $v('.gr-camerino'), prima = $v('.gr-bit').innerHTML;
+      if (bottone) { bottone.classList.add('stacca'); vola(bottone); }
+      au?.tenda?.(); cam.classList.add('tenda-chiusa');
+      await attendi(520);
+      cam.classList.add('si-cambia');
+      au?.fruscio?.();
+      await attendi(650);
+      cam.classList.remove('si-cambia', 'tenda-chiusa');
+      au?.tenda?.();
+      await attendi(320);
+      const dopo = svg(scelte, 176, 'euforico', '', true);
+      if (window.Cinema) await Cinema.vestito($v('.gr-bit'), prima, dopo, { au });
+      $v('.gr-bit').innerHTML = dopo;
+      cam.classList.remove('flash'); void cam.offsetWidth; cam.classList.add('flash');
+      disegnaBit(); disegnaArmadio();
+      const frasi = BATTUTE[carattere].guardaroba || BATTUTE.giovane.guardaroba;
+      parla(v.nome && Math.random() < .5 ? `${v.nome}${v.ascii ? ' ' + v.ascii : ''}? ${scegli(frasi)}` : scegli(frasi));
+      setTimeout(() => { const b = $v('.gr-bit'); if (b) b.innerHTML = svg(scelte, 176, 'felice', '', true); }, 2200);
+      occupato = false;
+    };
+    const chiudi = () => {
+      if (velo.classList.contains('si-chiude')) return;
+      removeEventListener('keydown', tasto, true); o.musica?.esci?.(); o.suono?.('chiudi');
+      velo.classList.add('si-chiude');
+      setTimeout(() => { stopPioggia(); clearTimeout(tFumetto); au?.fine?.(.4); velo.remove(); o.chiuso?.(); }, 200);
+    };
     const tasto = ev => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); chiudi(); } };
     addEventListener('keydown', tasto, true);
     velo.addEventListener('click', ev => {
@@ -605,18 +663,22 @@
       const b = ev.target.closest('[data-arm]'); if (!b) return;
       const a = b.dataset.arm;
       if (a === 'chiudi') return chiudi();
-      if (a === 'scheda') { scheda = b.dataset.k; return disegna(); }
-      if (a === 'spoglia') { scelte = { ...SCELTE_VUOTE }; o.salva(scelte); return prova({ nome: 'Al naturale' }); }
+      if (a === 'scheda') { if (scheda !== b.dataset.k) { scheda = b.dataset.k; au?.cassetto?.(); disegnaArmadio(); } return; }
+      if (occupato) return;
+      if (a === 'spoglia') { scelte = { ...SCELTE_VUOTE }; o.salva(scelte); return cambio({ nome: 'Al naturale' }); }
       if (a === 'voce') {
         const v = armadio(st, o.prog, o.imp)[scheda].find(x => x.id === b.dataset.id);
         if (!v) return;
-        if (!v.ok) { b.classList.remove('nego'); void b.offsetWidth; b.classList.add('nego'); parla(`Lucchetto: ${v.req}`); return; }
-        scelte = indossa(scelte, v); o.salva(scelte); prova(v);
+        if (!v.ok) { b.classList.remove('nego'); void b.offsetWidth; b.classList.add('nego'); au?.bip?.('C3', .12, .03, 'square'); parla(`Lucchetto: ${v.req}`); return; }
+        scelte = indossa(scelte, v); o.salva(scelte); cambio(v, b);
       }
     });
-    disegna();
-    setTimeout(() => parla(scegli(BATTUTE[carattere].guardaroba)), 400);
-    velo.querySelector('.arm-chiudi')?.focus();
+    disegnaBit(); disegnaArmadio();
+    // ingresso: le ante dell'armadio si aprono, le luci dello specchio si accendono, din-don
+    requestAnimationFrame(() => velo.querySelector('.stanza').classList.add('aperta'));
+    setTimeout(() => au?.ding?.(), 150);
+    setTimeout(() => parla(scegli(BATTUTE[carattere].guardaroba)), 900);
+    $v('.arm-chiudi')?.focus();
   }
 
   /* ------------------------------------------------------------ battute */
@@ -1022,7 +1084,7 @@
       <div class="tl-binario"><i class="tl-riempi"></i>
       <ol class="tl-stadi" style="--n:${n}">${STADI.map((sd, k) => {
         const preso = k <= i, qui = k === i;
-        const sprite = preso ? svgPet(k, qui ? 'felice' : 'neutro', { ...opzPet, lato: 64, aura: qui })
+        const sprite = preso ? svgPet(k, qui ? 'felice' : 'neutro', { colore: opzPet.colore, lato: 64, aura: qui })
           : svgPet(k, 'neutro', { lato: 64, silhouette: true });
         const nome = preso ? sd.nome : '???', liv = sd.segreto && !preso ? 'Lv ?? · segreto' : `Lv ${sd.da}${sd.segreto ? ' · segreto' : ''}`;
         const data = preso && date[k] ? `<small>dal ${fmt(date[k])}</small>` : preso ? '<small>sbloccato</small>' : `<small>tra ${Math.max(0, xpDi(k) - xp).toLocaleString('it-IT')} XP</small>`;

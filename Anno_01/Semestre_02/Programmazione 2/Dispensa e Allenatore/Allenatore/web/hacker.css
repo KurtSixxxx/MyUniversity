@@ -56,7 +56,7 @@
   animation: sfarfalla 7s infinite steps(1);
 }
 @keyframes sfarfalla { 0%, 96%, 100% { opacity: 1; } 97% { opacity: .82; } 98% { opacity: 1; } 99% { opacity: .9; } }
-[data-tema="hacker"] * { border-radius: 0 !important; }
+[data-tema="hacker"] *:not(.guardaroba, .guardaroba *, .cinema *) { border-radius: 0 !important; }
 [data-tema="hacker"] .rotella { border-radius: 50% !important; border-color: rgba(var(--fosforo-rgb), .3); border-top-color: var(--fosforo); }
 [data-tema="hacker"] ::selection { background: var(--fosforo); color: #000; }
 [data-tema="hacker"] ::-webkit-scrollbar-thumb { background: rgba(var(--fosforo-rgb), .25); border: 4px solid transparent; background-clip: content-box; }
@@ -171,11 +171,24 @@
 .intro-centro {
   position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 26px; text-align: center;
 }
-.intro-banner {
-  margin: 0; white-space: pre; font: 700 clamp(9px, 1.45vw, 19px)/1 "Cascadia Mono", Consolas, monospace; letter-spacing: 0;
+.intro-centro { gap: 18px; }
+.intro-banner { display: flex; flex-direction: column; align-items: center; gap: 10px;
+  font: 700 min(17px, calc(92vw / var(--colonne, 60) / .62)) "Cascadia Mono", Consolas, monospace; letter-spacing: 0;
   color: var(--fosforo); text-shadow: 0 0 10px rgba(var(--fosforo-rgb), .8), 0 0 40px rgba(var(--fosforo-rgb), .35);
 }
+.intro-banner .ascii-arte { filter: drop-shadow(0 0 6px rgba(var(--fosforo-rgb), .7)) drop-shadow(0 0 22px rgba(var(--fosforo-rgb), .3)); }
 .intro-banner.impatto { animation: impatto .9s ease-out; }
+.intro-for { font: 400 15px "Cascadia Mono", Consolas, monospace; letter-spacing: .9em; padding-left: .9em; text-transform: lowercase; color: color-mix(in srgb, var(--fosforo) 30%, white);
+  text-shadow: 0 0 8px rgba(var(--fosforo-rgb), .6); opacity: 0; transition: opacity .3s; display: flex; align-items: center; gap: 1.2em; }
+.intro-for::before, .intro-for::after { content: ''; width: 90px; height: 1px; background: linear-gradient(90deg, transparent, var(--fosforo)); }
+.intro-for::after { transform: scaleX(-1); }
+.intro-for.vis { opacity: 1; }
+/* «C++» sotto il titolo: timbrato al colpo della musica, in bianco caldo con alone del colore del tema */
+.intro-cpp { font: 700 min(20px, 1.8vw) "Cascadia Mono", Consolas, monospace; color: #fff6d6; opacity: 0;
+  filter: drop-shadow(0 0 5px #ffb000) drop-shadow(0 0 20px rgba(var(--fosforo-rgb), .7)); }
+.intro-cpp.timbro { animation: timbro .55s cubic-bezier(.2, 1.6, .4, 1) .12s forwards; }
+@keyframes timbro { 0% { opacity: 0; transform: scale(2.6) rotate(-4deg); filter: blur(6px); }
+  60% { opacity: 1; transform: scale(.94) rotate(1deg); filter: blur(0); } 100% { opacity: 1; transform: none; } }
 @keyframes impatto {
   0% { transform: scale(1.12); filter: brightness(3) blur(1px); }
   8% { transform: scale(1) translateX(-6px); }

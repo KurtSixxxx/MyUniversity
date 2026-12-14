@@ -136,14 +136,11 @@ class Colonna {
 }
 
 /* ---------------------------------------------------------------- grafica */
-const BANNER = [
-  '██████╗ ██████╗  ██████╗  ██████╗ ██████╗ ',
-  '██╔══██╗██╔══██╗██╔═══██╗██╔════╝ ╚════██╗',
-  '██████╔╝██████╔╝██║   ██║██║  ███╗ █████╔╝',
-  '██╔═══╝ ██╔══██╗██║   ██║██║   ██║██╔═══╝ ',
-  '██║     ██║  ██║╚██████╔╝╚██████╔╝███████╗',
-  '╚═╝     ╚═╝  ╚═╝ ╚═════╝  ╚═════╝ ╚══════╝',
-].join('\n');
+/* titolo: «TRAINER», «for», «PROGRAMMAZIONE 2», ogni blocco centrato a sé; sotto, al colpo della musica,
+   «C++» timbrato in un colore a parte. Le scritte sono a celle fisse (Ascii.html in ascii.js). */
+const BLOCCHI_TITOLO = [Ascii.scrivi('TRAINER'), Ascii.scrivi('PROGRAMMAZIONE 2')];
+const COLONNE_BANNER = Ascii.larghezza('PROGRAMMAZIONE 2');
+const BANNER_CPP = Ascii.scrivi('C++').replace(/[^█\n]/g, ' ');   // solo i pieni: un timbro netto, senza ombre
 
 const MOTTI = [
   'Ogni segmentation fault di oggi è un errore in meno all\'esame.',
@@ -201,7 +198,9 @@ function avviaIntro(dati) {
     const el = document.createElement('div');
     el.className = 'intro';
     el.innerHTML = `<canvas></canvas><div class="intro-log"></div>
-      <div class="intro-centro"><pre class="intro-banner"></pre><div class="intro-accesso">ACCESSO CONSENTITO</div>
+      <div class="intro-centro"><div class="intro-banner" style="--colonne:${COLONNE_BANNER}" aria-label="Trainer for Programmazione 2">
+          <div class="ascii-arte intro-b0"></div><div class="intro-for">for</div><div class="ascii-arte intro-b1"></div></div>
+        <div class="ascii-arte intro-cpp" aria-label="C++"></div><div class="intro-accesso">ACCESSO CONSENTITO</div>
         <div class="intro-motto"></div></div>
       <div class="intro-flash"></div><div class="intro-salta">[ ESC ] SALTA</div>`;
     document.body.appendChild(el);
@@ -247,7 +246,7 @@ function avviaIntro(dati) {
     const log = $i('.intro-log');
     const nome = (dati.nome || 'studente').toUpperCase();
     const righe = [
-      ['dim', `PROG2-OS ${dati.versione || ''} // terminale d'addestramento // nodo UNICT`],
+      ['dim', `TRAINER-OS ${dati.versione || ''} // Trainer for Programmazione 2 // nodo UNICT`],
       ['', ''],
       ['', '[ BOOT ] verifica memoria heap ...................... ', 'ok', '[ OK ]'],
       ['', `[ NET  ] collegamento cifrato al nodo UNICT    ... `.padEnd(53, '.') + ' ', 'ok', '[ OK ]'],
@@ -296,8 +295,8 @@ function avviaIntro(dati) {
       const giro = () => {
         if (finito) return r();
         const p = Math.min(1, (performance.now() - inizio) / dur);
-        ban.textContent = [...BANNER].map(ch => ch === '\n' || ch === ' ' ? ch
-          : Math.random() < p * p ? ch : GLIFI[Math.floor(Math.random() * GLIFI.length)]).join('');
+        BLOCCHI_TITOLO.forEach((b, k) => { ban.querySelector('.intro-b' + k).innerHTML = Ascii.html(Ascii.scompiglia(b, p, GLIFI)); });
+        ban.querySelector('.intro-for').classList.toggle('vis', p > .6);
         if (p < 1) setTimeout(giro, 33); else r();
       };
       giro();
@@ -307,8 +306,9 @@ function avviaIntro(dati) {
     // ---- 3. ACCESSO CONSENTITO (in sincrono con il colpo della musica)
     await a(COLPO * 1000);
     if (finito) return;
-    ban.textContent = BANNER;
+    BLOCCHI_TITOLO.forEach((b, k) => { ban.querySelector('.intro-b' + k).innerHTML = Ascii.html(b); });
     ban.classList.add('impatto');
+    const cpp = $i('.intro-cpp'); cpp.innerHTML = Ascii.html(BANNER_CPP); cpp.classList.add('timbro');
     $i('.intro-flash').classList.add('vai');
     $i('.intro-accesso').classList.add('vis');
     rain.intensita = .35;
@@ -316,7 +316,7 @@ function avviaIntro(dati) {
     // ---- 4. il conto alla rovescia e un motto
     await a(COLPO * 1000 + 800);
     const motto = $i('.intro-motto');
-    const prima = dati.giorni > 0 ? `T-MINUS <b>${dati.giorni}</b> ${dati.giorni === 1 ? 'GIORNO' : 'GIORNI'} ALL'ESAME`
+    const prima = dati.giorni > 0 ? `${dati.giorni === 1 ? 'MANCA' : 'MANCANO'} <b>${dati.giorni}</b> ${dati.giorni === 1 ? 'GIORNO' : 'GIORNI'} ALL'APPELLO`
       : dati.giorni === 0 ? '<b>OGGI</b> È IL GIORNO DELL\'ESAME' : 'BENTORNATO, AGENTE';
     const frase = MOTTI[Math.floor(Math.random() * MOTTI.length)];
     motto.innerHTML = prima + '<br><span class="frase"></span><span class="cur">_</span>';

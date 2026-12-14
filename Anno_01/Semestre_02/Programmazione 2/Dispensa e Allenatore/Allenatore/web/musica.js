@@ -3,10 +3,11 @@
    ---------------------------------------------------------------------
    Tre sorgenti, una alla volta:
    • Colonna sonora originale: brani generati dal vivo con Web Audio
-     (nessun file audio, nessun diritto d'autore di terzi). Tre brani:
+     (nessun file audio, nessun diritto d'autore di terzi). Sette brani:
      «Concentrazione» (lo-fi), «Codice notturno» (synthwave), «Deep focus»
-     (ambient). Gli accordi sono fissi, i dettagli (melodia, batteria)
-     cambiano a ogni giro, così non stanca.
+     (ambient), «Save Point» (valzer FM), «Pioggia di pixel» (kalimba),
+     «Loop infinito» (marimbe a fase), «Biblioteca dei bit» (chip-hop).
+     Gli accordi sono fissi, i dettagli cambiano a ogni giro.
    • Spotify: lettore ufficiale incorporato (iFrame API). Con l'accesso
      a Spotify fatto nel lettore si sentono i brani interi.
    • YouTube: lettore ufficiale (IFrame API) ridotto a una miniatura:
@@ -19,6 +20,9 @@
   /* ================================================================ motore della colonna sonora */
   const hz = n => { const m = /^([A-G])([#b]?)(-?\d)$/.exec(n); const b = { C: -9, D: -7, E: -5, F: -4, G: -2, A: 0, B: 2 }[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0); return 440 * Math.pow(2, (b + (+m[3] - 4) * 12) / 12); };
   const caso = a => a[Math.floor(Math.random() * a.length)];
+  const m = s => s.trim().split(/\s+/).map(x => x === '.' ? null : x);          // 'G5 . . Bb5' -> ['G5', null, null, 'Bb5']
+  const su = (n, k = 1) => n.replace(/(-?\d)$/, d => +d + k);                  // la stessa nota k ottave sopra
+  const lungo = (riga, s, max) => { let k = 1; while (s + k < riga.length && !riga[s + k] && k < max) k++; return k; };   // passi fino alla nota dopo
 
   const BRANI = [
     { nome: 'Concentrazione', genere: 'lo-fi', bpm: 76, swing: .58, battute: 1,
@@ -30,73 +34,114 @@
     { nome: 'Deep focus', genere: 'ambient', bpm: 60, swing: .5, battute: 2,
       accordi: [['D3', 'A3', 'E4', 'F4'], ['Bb2', 'F3', 'A3', 'D4'], ['G2', 'D3', 'F3', 'A3', 'Bb3'], ['A2', 'E3', 'G3', 'D4']],
       bassi: ['D2', 'Bb1', 'G1', 'A1'], scala: ['A5', 'C6', 'D6', 'E6', 'F6', 'A6'] },
-    /* --- brani chiptune (genere 'chip'): melodie scritte a mano, 16 passi per battuta, indici nella scala (-1 = pausa) */
-    { nome: '8-Bit Study Town', genere: 'chip', bpm: 112, swing: .5, battute: 1, arp: 2,
-      accordi: [['C4', 'E4', 'G4'], ['A3', 'C4', 'E4'], ['F3', 'A3', 'C4'], ['G3', 'B3', 'D4']], bassi: ['C2', 'A1', 'F1', 'G1'],
-      scala: ['C5', 'D5', 'E5', 'F5', 'G5', 'A5', 'B5', 'C6'],
-      melodie: [[4, -1, 2, -1, 4, 5, 4, -1, 2, -1, 0, -1, 1, 2, -1, -1], [5, -1, 4, -1, 2, 4, 5, -1, 7, -1, 6, 5, 4, -1, -1, -1],
-                [3, -1, 2, -1, 3, 5, 3, -1, 2, -1, 0, -1, 2, 3, -1, -1], [4, -1, 6, -1, 5, -1, 4, 2, 1, -1, -1, -1, 4, -1, -1, -1]],
-      cassa: [0, 8], rullante: [4, 12], basso8: false },
-    { nome: 'Late Night C++ Chill', genere: 'lo-fi', bpm: 70, swing: .6, battute: 1,
-      accordi: [['A2', 'C3', 'E3', 'G3', 'B3'], ['D3', 'F3', 'A3', 'C4'], ['G2', 'B2', 'D3', 'F3', 'A3'], ['C3', 'E3', 'G3', 'B3', 'D4']],
-      bassi: ['A1', 'D2', 'G1', 'C2'], scala: ['A4', 'C5', 'D5', 'E5', 'G5', 'A5'] },
-    { nome: 'Boss Fight: Segmentation Fault', genere: 'chip', bpm: 152, swing: .5, battute: 1, arp: 1, potente: true,
-      accordi: [['E3', 'G3', 'B3'], ['C3', 'E3', 'G3'], ['D3', 'F#3', 'A3'], ['B2', 'D#3', 'F#3']], bassi: ['E2', 'C2', 'D2', 'B1'],
-      scala: ['E5', 'F#5', 'G5', 'A5', 'B5', 'C6', 'D#6', 'E6'],
-      melodie: [[0, -1, 0, 1, 2, -1, 4, -1, 2, 1, 0, -1, 4, -1, 5, -1], [7, -1, 6, -1, 5, 4, 2, -1, 4, -1, 2, 1, 0, -1, -1, -1],
-                [1, -1, 1, 2, 3, -1, 4, -1, 3, 2, 1, -1, 3, -1, 4, -1], [6, -1, 4, -1, 6, -1, 7, -1, 6, 4, 3, 2, 1, -1, 0, -1]],
-      cassa: [0, 4, 8, 12], rullante: [4, 12], basso8: true },
-    { nome: 'Cybernetic Focus', genere: 'synthwave', bpm: 96, swing: .5, battute: 1,
-      accordi: [['F#3', 'A3', 'C#4', 'E4'], ['D3', 'F#3', 'A3', 'C#4'], ['A2', 'C#3', 'E3', 'G#3'], ['E3', 'G#3', 'B3', 'D4']],
-      bassi: ['F#1', 'D2', 'A1', 'E2'], scala: ['F#5', 'A5', 'B5', 'C#6', 'E6'] },
-    { nome: 'Retro Arcade Coffee', genere: 'chip', bpm: 100, swing: .62, battute: 1, arp: 4, morbido: true,
-      accordi: [['F3', 'A3', 'C4', 'E4'], ['D3', 'F3', 'A3', 'C4'], ['G3', 'Bb3', 'D4', 'F4'], ['C3', 'E3', 'G3', 'Bb3']], bassi: ['F1', 'D2', 'G1', 'C2'],
-      scala: ['F5', 'G5', 'A5', 'C6', 'D6', 'E6', 'F6'],
-      melodie: [[2, -1, -1, 3, -1, 2, 0, -1, -1, -1, 1, -1, 2, -1, -1, -1], [4, -1, -1, 3, -1, 2, 3, -1, -1, -1, 2, -1, 0, -1, -1, -1],
-                [1, -1, -1, 2, -1, 3, 4, -1, 5, -1, 4, -1, 3, -1, -1, -1], [2, -1, 1, -1, 0, -1, -1, -1, 2, -1, -1, -1, -1, -1, -1, -1]],
-      cassa: [0, 10], rullante: [4, 12], basso8: false },
+    /* --- brani nuovi (2026-12): ognuno ha strumenti, tonalità e ritmo suoi,
+       per non somigliare a «Concentrazione» e «Deep focus». Melodie scritte a mano:
+       una stringa per battuta, una nota per passo, «.» = pausa. */
+    { nome: 'Save Point', genere: 'savepoint', descr: 'valzer da sala di salvataggio', bpm: 72, swing: .5, battute: 2, passi: 12,
+      accordi: [['Eb3', 'G3', 'Bb3', 'D4'], ['C3', 'Eb3', 'G3', 'Bb3', 'D4'], ['Ab2', 'C3', 'Eb3', 'G3', 'C4'], ['Bb2', 'Eb3', 'F3', 'Ab3']],
+      bassi: ['Eb2', 'C2', 'Ab1', 'Bb1'],
+      melodie: [m('G5 . . . Bb5 . . . D6 . . .'), m('C6 . . . Bb5 . . . G5 . . .'), m('G5 . . . Eb6 . . . D6 . . .'), m('C6 . . . . . Bb5 . . . . .'),
+                m('C6 . . . Eb6 . . . G6 . . .'), m('F6 . . . Eb6 . . . D6 . C6 .'), m('Bb5 . . . C6 . . . D6 . . .'), m('F6 . . . . . D6 . . . . .')] },
+    { nome: 'Pioggia di pixel', genere: 'pioggia', descr: 'kalimba e pioggia', bpm: 84, swing: .54, battute: 2,
+      accordi: [['A2', 'E3', 'G3', 'B3', 'C4'], ['F2', 'C3', 'E3', 'A3'], ['D3', 'F3', 'A3', 'C4', 'E4'], ['E3', 'G3', 'B3', 'D4']],
+      bassi: ['A1', 'F1', 'D2', 'E2'],
+      melodie: [m('E5 . . A5 . . G5 . . . E5 . D5 . . .'), m('C5 . . . E5 . . . D5 . . . . . . .'), m('A5 . . C6 . . A5 . G5 . . . E5 . . .'), m('G5 . . . . . E5 . . . . . . . . .'),
+                m('D5 . . E5 . . G5 . A5 . . . G5 . E5 .'), m('D5 . . . . . C5 . . . . . . . . .'), m('B4 . . D5 . . E5 . G5 . . . B5 . . .'), m('A5 . . . G5 . . . E5 . . . . . . .')] },
+    { nome: 'Loop infinito', genere: 'loop', descr: 'minimalismo a due marimbe', bpm: 100, swing: .5, battute: 4,
+      accordi: [['E3', 'G#3', 'B3', 'D#4', 'F#4'], ['C#3', 'E3', 'G#3', 'B3', 'D#4'], ['A2', 'E3', 'G#3', 'C#4'], ['B2', 'E3', 'F#3', 'A#3']],
+      bassi: ['E1', 'C#2', 'A1', 'B1'],
+      giro: ['E5', 'B5', 'F#5', 'B5', 'G#5', 'C#6', 'B5', 'F#5', 'A#5', 'B5', 'G#5', 'D#6'] },
+    { nome: 'Biblioteca dei bit', genere: 'biblio', descr: 'chip-hop', bpm: 86, swing: .6, battute: 1, vinile: true,
+      accordi: [['G3', 'Bb3', 'D4', 'F4', 'A4'], ['C3', 'E3', 'Bb3', 'D4'], ['Eb3', 'G3', 'Bb3', 'D4'], ['D3', 'F#3', 'A3', 'C4']],
+      bassi: ['G1', 'C2', 'Eb2', 'D2'],
+      melodie: [m('D5 . F5 . G5 . . A5 . . Bb5 . A5 . F5 .'), m('G5 . . . E5 . . . D5 . . . . . . .'), m('Bb4 . D5 . F5 . . G5 . . F5 . D5 . . .'), m('C5 . . . A4 . . . . . . . . . . .')] },
   ];
-  /* tema del Guardaroba: valzerino da carillon in 8 bit (originale), fuori dall'elenco del lettore */
-  const TEMA_GUARDAROBA = { nome: 'Guardaroba', genere: 'chip', bpm: 92, swing: .55, battute: 1, arp: 2, morbido: true, carillon: true,
-    accordi: [['C4', 'E4', 'G4'], ['A3', 'C4', 'E4'], ['D4', 'F4', 'A4'], ['G3', 'B3', 'D4']], bassi: ['C2', 'A1', 'D2', 'G1'],
-    scala: ['C6', 'D6', 'E6', 'G6', 'A6', 'C7'],
-    melodie: [[2, -1, -1, 1, 2, -1, 3, -1, 2, -1, -1, -1, 0, -1, -1, -1], [1, -1, -1, 0, 1, -1, 2, -1, 4, -1, -1, -1, 3, -1, -1, -1],
-              [3, -1, -1, 2, 3, -1, 4, -1, 3, -1, 2, -1, 1, -1, -1, -1], [2, -1, 1, -1, 0, -1, 1, -1, 2, -1, -1, -1, -1, -1, -1, -1]],
-    cassa: [0], rullante: [8], basso8: false };
+  /* tema del Guardaroba: musica «da ascensore» (bossa morbida con vibrafono), originale, fuori dall'elenco del lettore */
+  const TEMA_GUARDAROBA = { nome: 'Guardaroba', genere: 'bossa', bpm: 104, swing: .54, battute: 1,
+    accordi: [['A3', 'C4', 'E4', 'F4'], ['F3', 'A3', 'C4', 'D4'], ['F3', 'Bb3', 'D4', 'G4'], ['E3', 'G3', 'Bb3', 'C4']],
+    bassi: ['F2', 'D2', 'G2', 'C2'], quinte: ['C3', 'A2', 'D3', 'G2'],
+    melodie: [m('A5 . C6 . E6 . . D6 C6 . A5 . G5 . . .'), m('F5 . A5 . C6 . . A5 D6 . C6 . A5 . . .'),
+              m('Bb5 . D6 . F6 . . E6 D6 . Bb5 . G5 . A5 Bb5'), m('C6 . . Bb5 A5 . G5 . E5 . G5 . . . . .'),
+              m('C6 . A5 . F5 . A5 C6 E6 . . . D6 . C6 .'), m('D6 . . C6 A5 . F5 . A5 . . . G5 . F5 .'),
+              m('G5 . Bb5 . D6 . F6 . E6 . D6 . C6 . Bb5 .'), m('A5 . G5 . E5 . C5 . . . . . . . . .')] };
 
   class MotoreColonna {
     constructor(ctx, uscita) {
-      this.ctx = ctx; const c = ctx;
-      this.bus = c.createGain(); this.bus.gain.value = .8; this.bus.connect(uscita);
-      this.riv = c.createConvolver();
+      this.ctx = ctx; const c = ctx; this.uscita = uscita;
       const n = Math.floor(c.sampleRate * 2.8), imp = c.createBuffer(2, n, c.sampleRate);
       for (let ch = 0; ch < 2; ch++) { const d = imp.getChannelData(ch); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.8); }
-      this.riv.buffer = imp;
-      const rg = c.createGain(); rg.gain.value = .35; this.riv.connect(rg).connect(this.bus);
-      this.eco = c.createDelay(1.5);
-      const fb = c.createGain(); fb.gain.value = .33; const eo = c.createGain(); eo.gain.value = .3;
-      this.eco.connect(fb).connect(this.eco); this.eco.connect(eo).connect(this.bus); eo.connect(this.riv);
+      this.impulso = imp;
+      this.catena();
       const r = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), rd = r.getChannelData(0);
       for (let i = 0; i < rd.length; i++) rd[i] = Math.random() * 2 - 1;
       this.rumore = r;
       this.timer = null; this.brano = null;
+      // onde a impulso (12,5% e 25%): il timbro «NES», diverso dall'onda quadra
+      const impulso = d => { const N = 48, re = new Float32Array(N), im = new Float32Array(N);
+        for (let k = 1; k < N; k++) re[k] = 2 * Math.sin(Math.PI * k * d) / (Math.PI * k);
+        return c.createPeriodicWave(re, im); };
+      this.onde = { pulse12: impulso(.125), pulse25: impulso(.25) };
     }
-    voce({ note, t, dur, tipo = 'sawtooth', scordo = 6, vol = .1, att = .01, ril = .3, f0 = 2000, f1 = null, q = .8, riv = .25, eco = 0 }) {
+    /* bus + riverbero + eco. Ogni nota si attacca alla catena del momento: allo stop la catena
+       vecchia sfuma in 60 ms e viene staccata, così non resta nessuna coda (note lunghe, eco, riverbero). */
+    catena() {
+      const c = this.ctx;
+      this.bus = c.createGain(); this.bus.gain.value = .8; this.bus.connect(this.uscita);
+      this.riv = c.createConvolver(); this.riv.buffer = this.impulso;
+      const rg = c.createGain(); rg.gain.value = .35; this.riv.connect(rg).connect(this.bus);
+      this.eco = c.createDelay(1.5);
+      const fb = c.createGain(); fb.gain.value = .33; const eo = c.createGain(); eo.gain.value = .3;
+      this.eco.connect(fb).connect(this.eco); this.eco.connect(eo).connect(this.bus); eo.connect(this.riv);
+    }
+    sfumaCatena(secondi = .06) {
+      const vecchio = this.bus, t = this.ctx.currentTime;
+      vecchio.gain.cancelScheduledValues(t); vecchio.gain.setValueAtTime(vecchio.gain.value, t); vecchio.gain.linearRampToValueAtTime(0, t + secondi);
+      setTimeout(() => { try { vecchio.disconnect(); } catch (e) { /* già staccato */ } }, secondi * 1000 + 80);
+      this.catena();
+    }
+    /* collega un nodo al bus passando da un pannello stereo (se c'è) */
+    alBus(nodo, pan) {
+      if (pan && this.ctx.createStereoPanner) { const p = this.ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); nodo.connect(p).connect(this.bus); }
+      else nodo.connect(this.bus);
+    }
+    voce({ note, t, dur, tipo = 'sawtooth', scordo = 6, vol = .1, att = .01, ril = .3, f0 = 2000, f1 = null, q = .8, riv = .25, eco = 0, vib = 0, pan = 0 }) {
       const c = this.ctx, filt = c.createBiquadFilter(), env = c.createGain();
       filt.type = 'lowpass'; filt.Q.value = q; filt.frequency.setValueAtTime(f0, t);
       if (f1 != null) filt.frequency.exponentialRampToValueAtTime(f1, t + dur);
       env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(vol, t + att);
       env.gain.setValueAtTime(vol, t + Math.max(att, dur - ril)); env.gain.linearRampToValueAtTime(0, t + dur);
-      filt.connect(env); env.connect(this.bus);
+      filt.connect(env); this.alBus(env, pan);
       if (riv) { const s = c.createGain(); s.gain.value = riv; env.connect(s).connect(this.riv); }
       if (eco) { const s = c.createGain(); s.gain.value = eco; env.connect(s).connect(this.eco); }
+      let lfo = null;   // vibrato che entra dopo l'attacco, come un cantante
+      if (vib) { lfo = c.createGain(); lfo.gain.setValueAtTime(0, t); lfo.gain.linearRampToValueAtTime(vib, t + Math.min(.25, dur * .6));
+        const o = c.createOscillator(); o.frequency.value = 5.2; o.connect(lfo); o.start(t); o.stop(t + dur + .05); }
       for (const nota of note) {
         const f = typeof nota === 'number' ? nota : hz(nota);
         for (const d of scordo ? [-scordo, scordo] : [0]) {
-          const o = c.createOscillator(); o.type = tipo; o.frequency.value = f; o.detune.value = d;
+          const o = c.createOscillator(); if (this.onde[tipo]) o.setPeriodicWave(this.onde[tipo]); else o.type = tipo;
+          o.frequency.value = f; o.detune.value = d; if (lfo) lfo.connect(o.detune);
           o.connect(filt); o.start(t); o.stop(t + dur + .05);
         }
       }
+    }
+    /* FM a due operatori: piano elettrico (rapporto 1), carillon e campanelle (3.5-4), kalimba (5.4), marimba (4, indice alto e brevissimo) */
+    fm({ nota, t, dur, rapporto = 2, indice = 2, decIndice = .2, vol = .05, att = .003, riv = .3, eco = 0, pan = 0, trem = 0 }) {
+      const c = this.ctx, f = typeof nota === 'number' ? nota : hz(nota);
+      const car = c.createOscillator(), mod = c.createOscillator(), mg = c.createGain(), env = c.createGain();
+      car.frequency.value = f; mod.frequency.value = f * rapporto;
+      mg.gain.setValueAtTime(f * indice, t); mg.gain.exponentialRampToValueAtTime(Math.max(.5, f * indice * .03), t + decIndice);
+      mod.connect(mg).connect(car.frequency);
+      env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(vol, t + att); env.gain.exponentialRampToValueAtTime(.0005, t + dur);
+      let fine = env;
+      if (trem) {   // tremolo del vibrafono: il volume ondeggia 5 volte al secondo
+        fine = c.createGain(); const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 5.5; lg.gain.value = trem;
+        lfo.connect(lg).connect(fine.gain); env.connect(fine); lfo.start(t); lfo.stop(t + dur + .05);
+      }
+      car.connect(env); this.alBus(fine, pan);
+      if (riv) { const s = c.createGain(); s.gain.value = riv; fine.connect(s).connect(this.riv); }
+      if (eco) { const s = c.createGain(); s.gain.value = eco; fine.connect(s).connect(this.eco); }
+      car.start(t); mod.start(t); car.stop(t + dur + .05); mod.stop(t + dur + .05);
     }
     colpo(t, { f = 1800, q = 1, dur = .15, vol = .2, tipo = 'bandpass', riv = .1 }) {
       const c = this.ctx, s = c.createBufferSource(); s.buffer = this.rumore;
@@ -121,25 +166,34 @@
       const g = c.createGain(); g.gain.value = .012;
       s.connect(f).connect(g).connect(this.bus); s.start(); this._vinile = s;
     }
+    pioggia(on) {   // pioggia: rumore filtrato in due strati (fruscio e rombo lontano) che respira piano
+      if (this._pioggia) { this._pioggia.forEach(s => { try { s.stop(); } catch (e) { /* già ferma */ } }); this._pioggia = null; }
+      if (!on) return;
+      const c = this.ctx, strato = (tipo, f, q, vol, rate) => {
+        const s = c.createBufferSource(); s.buffer = this.rumore; s.loop = true; s.playbackRate.value = rate;
+        const fl = c.createBiquadFilter(); fl.type = tipo; fl.frequency.value = f; fl.Q.value = q;
+        const g = c.createGain(); g.gain.value = vol;
+        const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = .07 + Math.random() * .05; lg.gain.value = vol * .35;
+        lfo.connect(lg).connect(g.gain); lfo.start();
+        s.connect(fl).connect(g).connect(this.bus); s.start(0, Math.random() * 1.5);
+        return [s, lfo];
+      };
+      this._pioggia = [...strato('bandpass', 2400, .45, .022, 1), ...strato('lowpass', 380, .3, .03, .6)];
+    }
     avviaBrano(b, indice = -1) {   // anche brani fuori dall'elenco (il tema del Guardaroba)
       this.ferma();
       this.brano = b; this.indice = indice;
       this.passo = 0; this.prossimo = this.ctx.currentTime + .08;
-      this.fruscio(b.genere === 'lo-fi');
+      this.fruscio(b.genere === 'lo-fi' || !!b.vinile);
+      this.pioggia(b.genere === 'pioggia');
       this.timer = setInterval(() => this.programma(), 25);
     }
-    avvia(i) {
-      this.ferma();
-      this.brano = BRANI[i] || BRANI[0]; this.indice = i;
-      this.passo = 0; this.prossimo = this.ctx.currentTime + .08;
-      this.fruscio(this.brano.genere === 'lo-fi');
-      this.timer = setInterval(() => this.programma(), 25);
-    }
-    ferma() { clearInterval(this.timer); this.timer = null; this.fruscio(false); }
+    avvia(i) { this.avviaBrano(BRANI[i] || BRANI[0], BRANI[i] ? i : 0); }
+    ferma() { clearInterval(this.timer); this.timer = null; this.sfumaCatena(); this.fruscio(false); this.pioggia(false); }
     programma() {
       const B = this.brano, sed = 60 / B.bpm / 4;
       while (this.prossimo < this.ctx.currentTime + .15) {
-        const p = this.passo, inBattuta = p % 16, battuta = Math.floor(p / 16);
+        const N = B.passi || 16, p = this.passo, inBattuta = p % N, battuta = Math.floor(p / N);
         const k = Math.floor(battuta / B.battute) % B.accordi.length;
         const swing = inBattuta % 2 ? (B.swing - .5) * 2 * sed : 0;
         this.suonaPasso(B, k, inBattuta, battuta, this.prossimo + swing, sed);
@@ -148,7 +202,7 @@
     }
     suonaPasso(B, k, s, battuta, t, sed) {
       const acc = B.accordi[k], basso = B.bassi[k], inizioAcc = s === 0 && battuta % B.battute === 0;
-      const durAcc = 16 * sed * B.battute;
+      const durAcc = (B.passi || 16) * sed * B.battute;
       if (B.genere === 'lo-fi') {
         if (s === 0) this.voce({ note: acc, t, dur: sed * 9, tipo: 'triangle', scordo: 4, vol: .035, att: .02, ril: 1, f0: 1600, f1: 700, riv: .35 });
         if (s === 10 && Math.random() < .7) this.voce({ note: acc.slice(1), t, dur: sed * 6, tipo: 'triangle', scordo: 4, vol: .026, att: .02, ril: .8, f0: 1400, riv: .35 });
@@ -180,6 +234,62 @@
         if (B.cassa.includes(s)) this.cassa(t, B.potente ? .5 : .34);
         if (B.rullante.includes(s)) this.colpo(t, { f: B.potente ? 2400 : 1900, q: .8, dur: B.potente ? .14 : .1, vol: B.potente ? .14 : .08, riv: .1 });
         if (s % 2 === 0 && !B.carillon) this.colpo(t, { f: 9500, q: 1.2, dur: .03, vol: B.potente ? .04 : .022, tipo: 'highpass', riv: 0 });
+      } else if (B.genere === 'savepoint') {   // valzer in 3/4: basso, «pa-pa» di piano elettrico FM, carillon
+        const ciclo = Math.floor(battuta / 8) % 2, riga = B.melodie[battuta % 8];
+        if (s === 0) this.voce({ note: [basso], t, dur: sed * 11, tipo: 'triangle', scordo: 0, vol: .13, att: .01, ril: .9, f0: 600, riv: .15 });
+        if (s === 4 || s === 8) acc.slice(1).forEach((n, i) => this.fm({ nota: n, t: t + i * .008, dur: sed * 3.4, rapporto: 1, indice: 1.6, decIndice: .25, vol: .03, riv: .35, pan: (i - 1.5) * .15 }));
+        const n = riga[s];
+        if (n && (ciclo === 0 || s === 0)) this.fm({ nota: ciclo ? su(n, -1) : n, t, dur: 2.2, rapporto: 3.5, indice: 1.1, decIndice: .12, vol: .065, riv: .5, eco: .25 });
+        if (ciclo === 1 && s === 6 && battuta % 2 === 0) this.fm({ nota: su(acc[2], 2), t, dur: 1.8, rapporto: 3.5, indice: .9, decIndice: .1, vol: .03, riv: .6, eco: .3, pan: .4 });
+        if (s === 4 || s === 8) this.colpo(t, { f: 6500, q: .7, dur: .05, vol: .012, tipo: 'highpass', riv: .1 });
+        if (battuta % 16 === 15 && s === 6)   // «partita salvata»: arpeggio di campanelle
+          ['Eb6', 'G6', 'Bb6', 'Eb7'].forEach((x, i) => this.fm({ nota: x, t: t + i * sed * .75, dur: 1.4, rapporto: 4, indice: .8, decIndice: .08, vol: .022, riv: .6, eco: .35, pan: -.3 + i * .2 }));
+      } else if (B.genere === 'pioggia') {   // pioggia continua, pad tenue, kalimba, batteria a metà tempo
+        if (inizioAcc) this.voce({ note: acc, t, dur: durAcc + 1.2, tipo: 'triangle', scordo: 5, vol: .02, att: 1.4, ril: 1.6, f0: 1100, riv: .6 });
+        if (s === 0) this.voce({ note: [basso], t, dur: sed * 10, tipo: 'sine', scordo: 0, vol: .17, att: .02, ril: .6, f0: 400, riv: 0 });
+        if (s === 10) this.voce({ note: [basso], t, dur: sed * 5, tipo: 'sine', scordo: 0, vol: .11, att: .02, ril: .4, f0: 400, riv: 0 });
+        const n = B.melodie[battuta % 8][s];
+        if (n) this.fm({ nota: n, t, dur: 1.5, rapporto: 5.4, indice: 1.3, decIndice: .06, vol: .05, riv: .45, eco: .3, pan: s % 2 ? .3 : -.25 });
+        if (!n && s % 2 === 0 && Math.random() < .12) this.fm({ nota: su(caso(acc.slice(1)), 2), t, dur: 1.1, rapporto: 5.4, indice: 1, decIndice: .05, vol: .02, riv: .6, eco: .4, pan: Math.random() - .5 });
+        if (s === 0) this.cassa(t, .3); if (s === 10) this.cassa(t, .2);
+        if (s === 8) this.colpo(t, { f: 1900, q: 6, dur: .06, vol: .07, riv: .25 });
+        if (s % 4 === 2) this.colpo(t, { f: 7000, q: 1, dur: .05, vol: .016, tipo: 'highpass', riv: 0 });
+        if (Math.random() < .3) this.colpo(t + Math.random() * sed, { f: 4000 + Math.random() * 4000, q: 4, dur: .015, vol: .012 + Math.random() * .012, riv: .2 });   // gocce
+        if (battuta % 8 === 7 && s === 14) ['B6', 'E7'].forEach((x, i) => this.voce({ note: [x], t: t + i * sed, dur: sed * 2, tipo: 'triangle', scordo: 0, vol: .02, att: .003, ril: .2, f0: 6000, riv: .4, eco: .5 }));
+      } else if (B.genere === 'loop') {   // due marimbe con lo stesso giro: la seconda slitta di una nota ogni 4 battute
+        const g = B.giro, p = battuta * 16 + s, sposta = Math.floor(battuta / 4) % g.length;
+        if (inizioAcc) {
+          this.voce({ note: acc, t, dur: durAcc + 1, tipo: 'triangle', scordo: 3, vol: .017, att: 2, ril: 2, f0: 900, riv: .6 });
+          this.voce({ note: [basso], t, dur: durAcc, tipo: 'sine', scordo: 0, vol: .12, att: 1, ril: 1.5, f0: 300, riv: 0 });
+        }
+        if (s % 2 === 0) {
+          const k = p / 2;
+          this.fm({ nota: g[k % g.length], t, dur: .55, rapporto: 4, indice: 2, decIndice: .04, vol: .03, riv: .3, pan: -.5 });
+          if (battuta >= 4) this.fm({ nota: g[(k + sposta) % g.length], t: t + .004, dur: .55, rapporto: 4, indice: 2, decIndice: .04, vol: .026, riv: .3, pan: .5 });
+        }
+        if (s % 4 === 0) this.colpo(t, { f: 9000, q: 1, dur: .02, vol: .01, tipo: 'highpass', riv: 0 });
+        if (s === 0 && battuta % 4 === 0) this.cassa(t, .16);
+      } else if (B.genere === 'biblio') {   // chip-hop: onde a impulso, basso a triangolo, batteria «boom bap»
+        const ciclo = Math.floor(battuta / 4) % 2;
+        if (s === 0 || s === 7) this.voce({ note: acc.slice(0, 4), t, dur: sed * (s === 0 ? 3 : 2), tipo: 'pulse12', scordo: 0, vol: .012, att: .003, ril: .1, f0: 1900, riv: .25 });
+        if (s === 0 || s === 7 || s === 10) this.voce({ note: [s === 10 ? su(basso) : basso], t, dur: sed * (s === 0 ? 5 : 2.5), tipo: 'triangle', scordo: 0, vol: .17, att: .004, ril: .08, f0: 3000, riv: 0 });
+        if (s === 0 || s === 10 || (s === 7 && battuta % 2)) this.cassa(t, .42);
+        if (s === 4 || s === 12) { this.colpo(t, { f: 1800, q: .9, dur: .12, vol: .11, riv: .15 }); this.voce({ note: ['E4'], t, dur: .05, tipo: 'square', scordo: 0, vol: .025, att: .001, ril: .03, f0: 3000, riv: 0 }); }
+        this.colpo(t, { f: 9000, q: 1.3, dur: s === 14 ? .14 : .03, vol: (s % 4 === 2 ? .03 : .016) * (s === 14 ? 1.4 : 1), tipo: 'highpass', riv: 0 });
+        const n = B.melodie[battuta % 4][s];
+        if (ciclo === 0 && n) this.voce({ note: [n], t, dur: sed * lungo(B.melodie[battuta % 4], s, 4) * .9, tipo: 'pulse25', scordo: 3, vol: .032, att: .004, ril: .08, f0: 2600, riv: .2, eco: .3, vib: 10 });
+        if (ciclo === 1 && s % 3 === 0) this.voce({ note: [su(acc[(s / 3) % acc.length], 2)], t, dur: sed * .7, tipo: 'pulse12', scordo: 0, vol: .011, att: .002, ril: .05, f0: 3500, riv: .2, eco: .45, pan: s % 2 ? .35 : -.35 });
+      } else if (B.genere === 'bossa') {   // guardaroba, «da ascensore»: basso bossa, rim leggero, spazzole, piano elettrico sincopato, vibrafono
+        const quinta = B.quinte[k], riga = B.melodie[battuta % 8];
+        if (s === 0 || s === 8) this.voce({ note: [basso], t, dur: sed * 5, tipo: 'triangle', scordo: 0, vol: .17, att: .005, ril: .12, f0: 2000, riv: 0 });
+        if (s === 6 || s === 14) this.voce({ note: [quinta], t, dur: sed * 2, tipo: 'triangle', scordo: 0, vol: .14, att: .005, ril: .1, f0: 2000, riv: 0 });
+        if ([2, 6, 10, 13].includes(s)) acc.forEach((x, i) => this.fm({ nota: x, t: t + i * .006, dur: sed * (s === 13 ? 2.6 : 1.6), rapporto: 1, indice: 1.4, decIndice: .15, vol: .02, riv: .2, pan: (i - 1.5) * .2 }));
+        if ([0, 3, 6, 10, 12].includes(s)) this.colpo(t, { f: 2600, q: 9, dur: .03, vol: .04, riv: .1 });
+        this.colpo(t, { f: 5000, q: .6, dur: s % 4 === 2 ? .12 : .06, vol: s % 2 ? .008 : .014, tipo: 'highpass', riv: .1 });   // spazzole
+        if (s === 0) this.cassa(t, .2); if (s === 8) this.cassa(t, .14);
+        const n = riga[s];
+        if (n) this.fm({ nota: su(n, -1), t, dur: sed * lungo(riga, s, 4) + 1, rapporto: 4, indice: .55, decIndice: .25, vol: .07, riv: .45, eco: .15, trem: .35, pan: .15 });
+        if (battuta % 8 === 7 && s === 10) ['C6', 'E6', 'G6', 'C7'].forEach((x, i) => this.fm({ nota: x, t: t + i * sed * .5, dur: .9, rapporto: 4, indice: .7, decIndice: .06, vol: .02, riv: .5, eco: .3, pan: -.45 + i * .3 }));
       } else {   // ambient
         if (inizioAcc) {
           this.voce({ note: acc, t, dur: durAcc + 1.5, tipo: 'sawtooth', scordo: 10, vol: .02, att: 2.2, ril: 2.6, f0: 900, f1: 600, riv: .8 });
@@ -301,6 +411,18 @@
       if (c.state !== 'running') c.resume().catch(() => {});
       const t = c.currentTime + .02, g = c.createGain(); g.connect(c.destination);
       const vol = Math.max(.05, this.volume / 100) * .22;
+      if (tipo === 'apri' || tipo === 'chiudi') {   // fruscio d'aria che sale (apri) o scende (chiudi) + un blip a 8 bit
+        const su = tipo === 'apri', s = c.createBufferSource(); s.buffer = this.motore.rumore;
+        const f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.4;
+        f.frequency.setValueAtTime(su ? 500 : 3200, t); f.frequency.exponentialRampToValueAtTime(su ? 3000 : 380, t + .18);
+        const e = c.createGain(); e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(vol * .9, t + .03); e.gain.exponentialRampToValueAtTime(.001, t + .22);
+        s.connect(f).connect(e).connect(g); s.start(t, Math.random()); s.stop(t + .25);
+        const o = c.createOscillator(), oe = c.createGain(); o.type = 'triangle';
+        o.frequency.setValueAtTime(hz(su ? 'E5' : 'B5'), t + .02); o.frequency.exponentialRampToValueAtTime(hz(su ? 'B5' : 'E5'), t + .12);
+        oe.gain.setValueAtTime(0, t + .02); oe.gain.linearRampToValueAtTime(vol * .45, t + .03); oe.gain.exponentialRampToValueAtTime(.001, t + .16);
+        o.connect(oe).connect(g); o.start(t + .02); o.stop(t + .2);
+        return;
+      }
       const note = { xp: ['A5', 'E6'], livello: ['D5', 'F5', 'A5', 'D6', 'F6', 'A6'], traguardo: ['A5', 'C6', 'E6', 'A6'], missione: ['E5', 'A5', 'C#6'],
         errore: ['D#3', 'C3'], combo: ['C6', 'E6', 'G6', 'C7'] }[tipo] || ['A5'];
       const passo = tipo === 'xp' ? .06 : .09;
@@ -352,6 +474,17 @@
       this.aggiorna();
     }
     alterna() { (this.suona ? this.pausa() : this.play()); }
+    /* durante le scene (livello, evoluzione) la musica scende al 15% e poi torna */
+    /* durante i filmati la musica si ferma del tutto (colonna, Spotify, YouTube) e riparte alla fine se suonava */
+    abbassa() {
+      clearTimeout(this._tRiprendi);
+      if (!this._scena) { this._scena = true; if (!this._inAttesa) this._riprendi = this.suona; this._inAttesa = false; }
+      if (this.suona) this.pausa();   // sempre: anche se una scena precedente non ha chiamato rialza (tolta senza chiudersi)
+    }
+    rialza() {   // aspetta un attimo: se parte subito un altro filmato (livello dopo traguardo…) la musica non fa capolino
+      if (!this._scena) return; this._scena = false; this._inAttesa = true;
+      this._tRiprendi = setTimeout(() => { this._inAttesa = false; if (this._riprendi && !this.suona) this.play(); }, 1500);
+    }
     /* Guardaroba: si passa al suo tema e, all'uscita, si torna a quello che suonava prima.
        Niente con il muto (Ctrl+M), durante l'intro o con la musica disattivata («nessuna»). */
     temaSpeciale() {
@@ -582,7 +715,7 @@
     }
     descrizione() {
       const s = this.sorgente;
-      if (s === 'colonna') return BRANI[this.imp.musica_traccia || 0].nome;
+      if (s === 'colonna') return (BRANI[this.imp.musica_traccia || 0] || BRANI[0]).nome;
       if (s === 'spotify') return 'Spotify';
       if (s === 'youtube' && this.ytFinestra) return this.ytTitolo || 'YouTube Music';
       if (s === 'youtube') { try { return this.ytPronto && this.yt.getVideoData()?.title || 'YouTube'; } catch (e) { return 'YouTube'; } }
@@ -627,12 +760,12 @@
         const mu = m.querySelector('.mm-muto'); if (mu && mu.classList.contains('attivo') !== this.muto) mu.classList.toggle('attivo', this.muto);
       }
     }
-    apri() { this.dock.classList.add('aperto'); this.disegnaCorpo(); if (this.sorgente === 'spotify') this.preparaSpotify(); if (this.sorgente === 'youtube') this.preparaYouTube(); }
-    chiudi() { this.dock.classList.remove('aperto'); }
+    apri() { this.o.primaDiAprire?.(); this.dock.classList.add('aperto'); this.disegnaCorpo(); if (this.sorgente === 'spotify') this.preparaSpotify(); if (this.sorgente === 'youtube') this.preparaYouTube(); }
+    chiudi() { if (this.dock.classList.contains('aperto')) this.effetto('chiudi'); this.dock.classList.remove('aperto'); }
     alternaDock() { this.dock.classList.contains('aperto') ? this.chiudi() : this.apri(); }
     /* da chiamare dopo l'accesso a Spotify (PC): ricarica il lettore con i cookie nuovi */
     ricaricaSpotify() { this.spotify = null; this.preparaSpotify(true); }
   }
 
-  window.Musica = { Lettore, BRANI, uriSpotify, idYouTube, urlYouTubeMusic };
+  window.Musica = { Lettore, BRANI, MotoreColonna, TEMA_GUARDAROBA, uriSpotify, idYouTube, urlYouTubeMusic };
 })();

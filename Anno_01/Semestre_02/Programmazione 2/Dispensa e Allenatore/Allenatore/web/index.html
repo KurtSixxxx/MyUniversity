@@ -6,11 +6,14 @@
 <title>Allenatore Prog2</title>
 <link rel="stylesheet" href="stile.css">
 <link rel="stylesheet" href="hacker.css">
+<link rel="stylesheet" href="temi.css">
 <link rel="stylesheet" href="gioco.css">
 <link rel="stylesheet" href="bit.css">
 <link rel="stylesheet" href="momenti.css">
 <link rel="stylesheet" href="tour.css">
 <link rel="stylesheet" href="strumenti.css">
+  <link rel="stylesheet" href="studio.css">
+<link rel="stylesheet" href="cinema.css">
 <script>
   // tema e colore prima del primo disegno, per evitare il lampo di colore
   // (tema-iniziale.js è scritto da app.py all'avvio; il parametro evita la cache)
@@ -42,6 +45,7 @@
         </div>
         <button class="riduci-barra" data-azione="barra-riduci" id="riduci-barra" title="Riduci il pannello (Ctrl+B)"></button>
       </div>
+      <div class="hud" id="tmux" role="status" aria-label="Appello, serie, livello e ora"></div>
       <nav class="menu" id="menu"></nav>
       <div class="barra-piede">
         <div id="pet-mini"></div>
@@ -59,7 +63,6 @@
       <section id="v-dispensa" class="vista vista-piena" hidden></section>
       <section id="v-laboratorio" class="vista vista-piena" hidden></section>
     </main>
-    <footer class="tmux" id="tmux" aria-label="Barra di stato"></footer>
   </div>
 
   <div id="musica-dock"></div>
@@ -71,9 +74,12 @@
   <script src="sincro.js"></script>
   <script src="bit.js"></script>
   <script src="musica.js"></script>
+  <script src="ascii.js"></script>
   <script src="intro.js"></script>
+  <script src="cinema.js"></script>
   <script src="formatta.js"></script>
   <script src="strumenti.js"></script>
+  <script src="studio.js"></script>
   <script src="app.js"></script>
   <script src="momenti.js"></script>
   <script src="tour.js"></script>

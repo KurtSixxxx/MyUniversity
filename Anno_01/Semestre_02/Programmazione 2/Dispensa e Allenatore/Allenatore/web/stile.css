@@ -152,7 +152,7 @@ code, pre, .visore-codice, .diff, .diag-testo, .file, textarea { font-variant-li
 .errore-avvio h2 { margin: 14px 0 6px; }
 
 /* ---------- struttura ---------- */
-.app { display: grid; grid-template-columns: var(--barra-l) 1fr; grid-template-rows: minmax(0, 1fr) auto; height: 100vh; }
+.app { display: grid; grid-template-columns: var(--barra-l) 1fr; grid-template-rows: minmax(0, 1fr); height: 100vh; }
 .barra {
   background: var(--barra); border-right: 1px solid var(--linea);
   display: flex; flex-direction: column; padding: 22px 14px 16px; gap: 22px; min-height: 0;
@@ -748,7 +748,9 @@ textarea.campo.area { width: 100%; min-height: 70px; height: auto; padding: 10px
   .lavoro { padding-top: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  *:not(.pet-svg):not(.pet-svg *):not(.respiro-cerchio):not(.evoluzione *):not(.xp-volante):not(.livello-nuovo *):not(.compagno):not(.compagno *):not(.tour *), *::before, *::after { animation: none !important; transition: none !important; }
+  /* Con «Effetti di animazione» spenti in Windows si spengono le animazioni decorative dell'interfaccia,
+     ma NON quelle che fanno parte del gioco e delle finestre (Bit, livelli, guardaroba, apertura/chiusura). */
+  *:not(.pet-svg, .pet-svg *, .respiro-cerchio, .evoluzione *, .xp-volante, .livello-nuovo, .livello-nuovo *, .compagno, .compagno *, .tour *, .armadio-velo, .armadio-velo *, .cinema, .cinema *, .intro, .intro *, .foglio-sfondo, .foglio, .cmdk-velo, .cmdk, .musica-dock, .si-chiude, .vista.esce, .vista.entra, .bit-rabbia, .bit-rabbia *, .pomodoro, .pomodoro *, .parsons-riga), *:not(.pet-svg, .pet-svg *, .respiro-cerchio, .evoluzione *, .xp-volante, .livello-nuovo, .livello-nuovo *, .compagno, .compagno *, .tour *, .armadio-velo, .armadio-velo *, .cinema, .cinema *, .intro, .intro *, .foglio-sfondo, .foglio, .cmdk-velo, .cmdk, .musica-dock, .si-chiude, .vista.esce, .vista.entra, .bit-rabbia, .bit-rabbia *, .pomodoro, .pomodoro *, .parsons-riga)::before, *:not(.pet-svg, .pet-svg *, .respiro-cerchio, .evoluzione *, .xp-volante, .livello-nuovo, .livello-nuovo *, .compagno, .compagno *, .tour *, .armadio-velo, .armadio-velo *, .cinema, .cinema *, .intro, .intro *, .foglio-sfondo, .foglio, .cmdk-velo, .cmdk, .musica-dock, .si-chiude, .vista.esce, .vista.entra, .bit-rabbia, .bit-rabbia *, .pomodoro, .pomodoro *, .parsons-riga)::after { animation: none !important; transition: none !important; }
 }
 
 /* =====================================================================
@@ -838,6 +840,8 @@ input, textarea, [contenteditable="true"], .ed-area, .ed-testo, .console-corpo, 
 .riga-debug { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .debug-palco { display: flex; gap: 20px; align-items: flex-start; max-width: 1000px; }
 .debug-palco > #debug-box { flex: 1; min-width: 0; }
+/* Bit accanto alla sfida: colonna di larghezza fissa, così il fumetto non allarga né restringe il codice */
+.debug-palco > .bit-posto { flex: 0 0 200px; width: 200px; }
 .pdf-strumenti { display: flex; flex-direction: column; gap: 6px; }
 .pdf-strumenti .btn { justify-content: flex-start; }
 .lab-scelta { max-width: 860px; margin: 0 auto; padding: 32px 28px 60px; }
@@ -860,16 +864,20 @@ input, textarea, [contenteditable="true"], .ed-area, .ed-testo, .console-corpo, 
 .lab-diff { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .lab-diff pre { max-height: 220px; overflow: auto; }
 
-/* ---------- barra di stato in stile tmux ---------- */
-.tmux { grid-column: 1 / -1; display: flex; align-items: center; gap: 0; height: 24px; font: 12px/24px var(--mono); white-space: nowrap; overflow: hidden;
-  background: var(--fosforo, var(--accento)); color: var(--su-accento, #000); user-select: none; }
-.tmux > span { padding: 0 10px; }
-.tmux .tm-sessione { background: rgba(0, 0, 0, .25); font-weight: 700; }
-.tmux .tm-fin { cursor: pointer; } .tmux .tm-fin.attiva { background: rgba(0, 0, 0, .3); font-weight: 700; }
-.tmux .tm-fin.attiva::after { content: '*'; }
-.tmux .tm-spazio { flex: 1; }
-.tmux .tm-dx { background: rgba(0, 0, 0, .18); }
-.tmux .tm-dx + .tm-dx { background: rgba(0, 0, 0, .28); }
+/* ---------- indicatore in alto a destra (appello, serie, livello, ora) ---------- */
+/* nella barra laterale, sotto il logo: lì non copre mai i pulsanti delle schermate (prima era fisso in alto a destra) */
+.hud { display: flex; align-items: center; justify-content: space-between; gap: 2px; margin: 0 0 14px; padding: 3px; font: 11.5px/1 var(--mono); color: var(--testo-2);
+  background: var(--riempi); border: 1px solid var(--linea); border-radius: 999px; }
+.hud .hud-voce { padding: 5px 7px; }
+.app.stretta .hud { display: none; }
+.hud-voce { display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; border-radius: 999px; white-space: nowrap; font: inherit; color: inherit; background: none; border: 0; }
+.hud-voce b { color: var(--testo); font-weight: 700; }
+.hud-voce + .hud-voce { border-left: 1px solid var(--linea); border-radius: 0; }
+.hud-voce.spento { opacity: .55; }
+.hud-ic { color: var(--accento, var(--fosforo)); }
+.hud-ora { color: var(--testo); }
+button.hud-voce { cursor: pointer; } button.hud-voce:hover { color: var(--accento); }
+[data-tema="hacker"] .hud { border-radius: 0; } [data-tema="hacker"] .hud-voce { border-radius: 0; }
 /* ---------- palette comandi (Ctrl+K) ---------- */
 .cmdk-velo { position: fixed; inset: 0; z-index: 9500; display: flex; justify-content: center; align-items: flex-start; padding-top: 12vh; background: rgba(0, 0, 0, .45); }
 .cmdk { width: min(640px, 94vw); background: var(--superficie); border: 1px solid var(--linea-forte); border-radius: var(--r-l); box-shadow: var(--ombra-alta); overflow: hidden; }
@@ -883,3 +891,44 @@ input, textarea, [contenteditable="true"], .ed-area, .ed-testo, .console-corpo, 
 .bit-palco { position: relative; }
 .bit-palco .gr-pioggia { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .45; pointer-events: none; }
 .bit-palco .pet-svg { position: relative; }
+
+/* ---------- finestre: una alla volta, chiusura veloce e fluida (finestre in app.js) ---------- */
+@keyframes finestra-esce { to { opacity: 0; transform: translateY(8px) scale(.965); filter: blur(3px); } }
+@keyframes velo-esce { to { opacity: 0; } }
+.si-chiude { pointer-events: none !important; animation: velo-esce .2s ease-in forwards !important; }
+.si-chiude > .foglio, .si-chiude > .cmdk, .si-chiude > .armadio, .si-chiude > .ln-box { animation: finestra-esce .2s cubic-bezier(.4, 0, 1, 1) forwards !important; }
+.cmdk-velo { animation: dissolvi .16s ease; }
+.cmdk { animation: compare .24s var(--curva); }
+.vista.esce { animation: vista-esce .12s ease-in forwards; }
+@keyframes vista-esce { to { opacity: 0; transform: translateY(-6px); } }
+
+/* ---------- scritte giganti in ASCII a celle fisse (ascii.js) ---------- */
+.ascii-arte { display: flex; flex-direction: column; align-items: flex-start; text-align: left; line-height: 1; white-space: nowrap; }
+.ascii-arte .ascii-r { display: block; height: 1em; }
+.ascii-arte i { display: inline-block; width: .62em; height: 1em; vertical-align: top; font-style: normal; text-align: left; overflow: visible; }
+.ascii-arte i.p { background: currentColor; box-shadow: 0 0 0 .02em currentColor; }
+.ascii-arte i.h { background: linear-gradient(currentColor, currentColor) 0em 0.35em / .62em .085em no-repeat, linear-gradient(currentColor, currentColor) 0em 0.62em / .62em .085em no-repeat; }
+.ascii-arte i.v { background: linear-gradient(currentColor, currentColor) 0.217em 0em / .085em 1em no-repeat, linear-gradient(currentColor, currentColor) 0.384em 0em / .085em 1em no-repeat; }
+.ascii-arte i.dr { background: linear-gradient(currentColor, currentColor) 0.217em 0.35em / 0.403em .085em no-repeat, linear-gradient(currentColor, currentColor) 0.217em 0.35em / .085em 0.65em no-repeat, linear-gradient(currentColor, currentColor) 0.384em 0.62em / 0.236em .085em no-repeat, linear-gradient(currentColor, currentColor) 0.384em 0.62em / .085em 0.38em no-repeat; }
+.ascii-arte i.dl { background: linear-gradient(currentColor, currentColor) 0em 0.35em / calc(0.384em + .085em) .085em no-repeat, linear-gradient(currentColor, currentColor) 0.384em 0.35em / .085em 0.65em no-repeat, linear-gradient(currentColor, currentColor) 0em 0.62em / calc(0.217em + .085em) .085em no-repeat, linear-gradient(currentColor, currentColor) 0.217em 0.62em / .085em 0.38em no-repeat; }
+.ascii-arte i.ur { background: linear-gradient(currentColor, currentColor) 0.217em 0em / .085em calc(0.62em + .085em) no-repeat, linear-gradient(currentColor, currentColor) 0.217em 0.62em / 0.403em .085em no-repeat, linear-gradient(currentColor, currentColor) 0.384em 0em / .085em calc(0.35em + .085em) no-repeat, linear-gradient(currentColor, currentColor) 0.384em 0.35em / 0.236em .085em no-repeat; }
+.ascii-arte i.ul { background: linear-gradient(currentColor, currentColor) 0.384em 0em / .085em calc(0.62em + .085em) no-repeat, linear-gradient(currentColor, currentColor) 0em 0.62em / calc(0.384em + .085em) .085em no-repeat, linear-gradient(currentColor, currentColor) 0.217em 0em / .085em calc(0.35em + .085em) no-repeat, linear-gradient(currentColor, currentColor) 0em 0.35em / calc(0.217em + .085em) .085em no-repeat; }
+
+/* galleria dei filmati (Impostazioni) */
+.galleria-film { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.galleria-film .btn { gap: 6px; }
+
+/* configurazione guidata del primo avvio */
+.bv-passi { display: flex; gap: 6px; margin: 2px 0 14px; }
+.bv-passi i { flex: 1; height: 4px; background: var(--riempi-2); border-radius: 4px; transition: background .3s; }
+.bv-passi i.fatto { background: var(--accento); opacity: .55; }
+.bv-passi i.qui { background: var(--accento); box-shadow: 0 0 10px var(--accento); }
+.bv-corpo { min-height: 230px; }
+.bv-spunta { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--testo-2); margin: -6px 0 8px; cursor: pointer; }
+.bv-errore { min-height: 1.3em; color: var(--rosso-testo); font-size: 13px; margin-top: 6px; }
+.bv-compagno { display: flex; gap: 22px; align-items: center; padding: 8px 0; }
+.bv-compagno .bv-bit { flex: none; }
+.bv-esito { display: flex; gap: 14px; align-items: flex-start; padding: 14px; border: 1px solid var(--linea); border-radius: var(--r-m); }
+.bv-esito > .ic { width: 26px; height: 26px; flex: none; }
+.bv-esito.ok > .ic { color: var(--verde); } .bv-esito.no > .ic { color: var(--arancio); }
+.bv-esito code { word-break: break-all; }

@@ -316,68 +316,161 @@ body.senza-bit .bit-posto { display: none; }   /* Bit spento nelle impostazioni 
 .rm-ignoto { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border: 1px dashed var(--linea-forte); color: var(--testo-2); font-weight: 700; }
 
 /* =====================================================================
-   GUARDAROBA (camerino a 8 bit): cornice a pixel, asta con le grucce,
-   pedana, tendina del cambio, fumetto. Stessa resa su PC e telefono.
+   GUARDAROBA: una stanza vera. A sinistra il camerino (specchio con le
+   lampadine, faro, pedana, tappeto, tenda di velluto), a destra l'armadio
+   di legno (ante che si aprono, cassetti-schede, un ripiano con l'asta
+   cromata per OGNI fila di grucce). Colori propri (legno, ottone, velluto),
+   uguali in tutti i temi. Stessa resa su PC e telefono.
    ===================================================================== */
-.armadio.guardaroba { width: min(1060px, 100%); border: 0; position: relative;
-  box-shadow: 0 0 0 4px var(--superficie, #000), 0 0 0 8px var(--fosforo), 0 0 0 12px var(--superficie, #000), 0 0 0 14px rgba(var(--fosforo-rgb), .45), 0 30px 90px rgba(0, 0, 0, .7); }
-.gr-testa { display: flex; align-items: center; gap: 14px; padding: 14px 20px; border-bottom: 4px dotted rgba(var(--fosforo-rgb), .35); }
-.gr-testa h2 { flex: 1; margin: 0; font-size: 18px; color: var(--testo); }
-.gr-insegna { display: flex; align-items: center; gap: 6px; padding: 5px 10px; background: var(--fosforo); color: var(--su-accento, #000); font-weight: 800; letter-spacing: .25em; font-size: 12px;
-  box-shadow: 3px 3px 0 rgba(var(--fosforo-rgb), .35); }
+.armadio.guardaroba { --legno: #6b4426; --legno-chiaro: #8a5a33; --legno-scuro: #3e2614; --ottone: #d9a441; --velluto: #8e1b33;
+  width: min(1100px, 100%); border: 0; position: relative; color: #f3e6d0;
+  background: linear-gradient(#2a1a10, #1d120b);
+  box-shadow: 0 0 0 3px var(--ottone), 0 0 0 7px var(--legno-scuro), 0 30px 90px rgba(0, 0, 0, .75); }
+.gr-testa { display: flex; align-items: center; gap: 14px; padding: 12px 18px; background: linear-gradient(var(--legno-chiaro), var(--legno)); border-bottom: 3px solid var(--legno-scuro);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .15); }
+.gr-testa h2 { flex: 1; margin: 0; font-size: 17px; color: #fff3dc; text-shadow: 0 1px 0 rgba(0, 0, 0, .5); }
+.gr-insegna { display: flex; align-items: center; gap: 6px; padding: 5px 10px; font-weight: 800; letter-spacing: .25em; font-size: 12px; color: #3a2408;
+  background: linear-gradient(#f5d27a, var(--ottone) 55%, #a8771f); border: 1px solid #5c3d0c; box-shadow: 0 2px 0 rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .5); }
 .gr-insegna .arm-ic { color: inherit; }
-.gr-corpo { display: grid; grid-template-columns: 300px minmax(0, 1fr); min-height: 0; flex: 1; }
-.gr-camerino { position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 54px 16px 18px; overflow: hidden;
-  border-right: 4px dotted rgba(var(--fosforo-rgb), .25);
-  background: linear-gradient(transparent 62%, rgba(var(--fosforo-rgb), .08) 62%),
-              repeating-linear-gradient(90deg, rgba(var(--fosforo-rgb), .05) 0 2px, transparent 2px 24px); }
-.gr-pioggia { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .5; pointer-events: none; }
-.gr-bit { position: relative; z-index: 2; }
-.gr-pedana { position: relative; z-index: 1; width: 180px; height: 22px; margin-top: -30px;
-  background: repeating-linear-gradient(90deg, rgba(var(--fosforo-rgb), .55) 0 8px, rgba(var(--fosforo-rgb), .35) 8px 16px);
-  clip-path: polygon(8% 0, 92% 0, 100% 50%, 92% 100%, 8% 100%, 0 50%); box-shadow: 0 0 22px rgba(var(--fosforo-rgb), .4); }
+.guardaroba .arm-conta { color: #f3e6d0; border-color: rgba(255, 255, 255, .25); background: rgba(0, 0, 0, .2); }
+.guardaroba .arm-chiudi { color: #f3e6d0; border-color: rgba(255, 255, 255, .3); }
+.guardaroba .arm-chiudi:hover { color: #fff; border-color: var(--ottone); }
+.gr-corpo { display: grid; grid-template-columns: 330px minmax(0, 1fr); min-height: 0; flex: 1; }
+
+/* ---------------- camerino */
+.gr-camerino { position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 16px 16px; overflow: hidden;
+  background: repeating-linear-gradient(90deg, #3b1d2a 0 16px, #33182a 16px 32px); border-right: 6px solid var(--legno-scuro); }
+.gr-camerino::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 120px; z-index: 0; pointer-events: none;
+  background: repeating-linear-gradient(90deg, #5a3a22 0 38px, #4b2f1b 38px 40px), #5a3a22; box-shadow: inset 0 6px 10px rgba(0, 0, 0, .5); }
+.gr-specchio { position: relative; z-index: 1; display: grid; place-items: center; width: 250px; height: 280px; padding: 20px 0 0; border-radius: 120px 120px 10px 10px;
+  background: radial-gradient(ellipse at 50% 30%, #4b5869, #20262f 70%); border: 8px solid var(--ottone);
+  box-shadow: inset 0 0 0 2px #7a5512, inset 0 0 40px rgba(0, 0, 0, .7), 0 6px 18px rgba(0, 0, 0, .6); overflow: visible; }
+.gr-specchio::before { content: ''; position: absolute; inset: 8px; border-radius: 110px 110px 4px 4px; pointer-events: none;
+  background: linear-gradient(120deg, rgba(255, 255, 255, .12) 0 18%, transparent 18% 30%, rgba(255, 255, 255, .06) 30% 34%, transparent 34%); }
+.gr-specchio .gr-pioggia { position: absolute; inset: 8px; width: calc(100% - 16px); height: calc(100% - 16px); border-radius: 110px 110px 4px 4px; opacity: .45; pointer-events: none; }
+.gr-lampadine { position: absolute; display: flex; justify-content: space-around; pointer-events: none; z-index: 2; }
+.gr-lampadine.sopra { left: 30px; right: 30px; top: -16px; }
+.gr-lampadine.sx, .gr-lampadine.dx { flex-direction: column; top: 70px; bottom: 16px; }
+.gr-lampadine.sx { left: -17px; } .gr-lampadine.dx { right: -17px; }
+.gr-lampadine i { width: 12px; height: 12px; border-radius: 50%; background: #5a4a30; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .3); }
+.stanza.aperta .gr-lampadine i { animation: gr-accendi .25s steps(1) calc(var(--k) * 60ms + 200ms) forwards, gr-luci 2.4s ease-in-out calc(var(--k) * 200ms + 1.4s) infinite; }
+@keyframes gr-accendi { to { background: #fff4c2; box-shadow: 0 0 8px #ffe28a, 0 0 18px rgba(255, 210, 120, .7); } }
+@keyframes gr-luci { 0%, 100% { background: #fff4c2; box-shadow: 0 0 8px #ffe28a, 0 0 18px rgba(255, 210, 120, .7); } 50% { background: #ffe9a8; box-shadow: 0 0 4px #ffd36b, 0 0 8px rgba(255, 210, 120, .4); } }
+.gr-faro { position: absolute; top: 0; left: 50%; width: 220px; height: 260px; transform: translateX(-50%); pointer-events: none; z-index: 1; opacity: 0;
+  background: radial-gradient(ellipse at 50% 0, rgba(255, 244, 200, .35), transparent 70%); clip-path: polygon(40% 0, 60% 0, 100% 100%, 0 100%); }
+.stanza.aperta .gr-faro { animation: gr-faro .9s ease .6s forwards; }
+@keyframes gr-faro { 0% { opacity: 0; } 20% { opacity: 1; } 30% { opacity: .2; } 45%, 100% { opacity: 1; } }
+.gr-bit { position: relative; z-index: 3; margin-top: -6px; }
+.gr-pedana { position: relative; z-index: 2; width: 170px; height: 26px; margin-top: -34px; border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 35%, #f3d58a, var(--ottone) 45%, #8a6014 75%); box-shadow: 0 6px 0 #5c3d0c, 0 10px 18px rgba(0, 0, 0, .6); }
+.gr-tappeto { position: relative; z-index: 1; width: 260px; height: 22px; margin-top: -4px; border-radius: 50%;
+  background: radial-gradient(ellipse, #b0243f 0 52%, #e3b04b 53% 58%, #8e1b33 59%); opacity: .9; }
 .gr-camerino .arm-addosso, .gr-camerino .arm-btn { position: relative; z-index: 2; }
-.gr-tendina { position: absolute; inset: 0; z-index: 5; pointer-events: none; transform: scaleY(0); transform-origin: top;
-  background: repeating-linear-gradient(90deg, #7b1e3a 0 14px, #a32b50 14px 28px); }
-.gr-camerino.cambio .gr-tendina { animation: gr-tendina .52s steps(6) forwards; }
-@keyframes gr-tendina { 0% { transform: scaleY(0); } 45%, 55% { transform: scaleY(1); } 100% { transform: scaleY(0); } }
-.gr-camerino.dopo-cambio::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 4;
-  background: radial-gradient(circle at 50% 42%, rgba(255, 255, 255, .55) 0 6%, transparent 7%),
-              radial-gradient(circle at 34% 30%, rgba(255, 255, 255, .5) 0 2%, transparent 3%), radial-gradient(circle at 68% 36%, rgba(255, 255, 255, .5) 0 2%, transparent 3%);
-  animation: gr-lampo .5s steps(4) forwards; }
-@keyframes gr-lampo { from { opacity: 1; transform: scale(.6); } to { opacity: 0; transform: scale(1.3); } }
-.gr-fumetto { position: absolute; top: 12px; left: 12px; right: 12px; z-index: 6; padding: 8px 10px; font-size: 12.5px; line-height: 1.35;
-  background: var(--superficie, #000); color: var(--testo); border: 2px solid var(--fosforo); box-shadow: 3px 3px 0 rgba(var(--fosforo-rgb), .35);
+.guardaroba .arm-addosso span { color: #f3e6d0; border-color: rgba(255, 255, 255, .25); background: rgba(0, 0, 0, .35); }
+.guardaroba .arm-btn { color: #f3e6d0; border-color: var(--ottone); background: rgba(0, 0, 0, .35); }
+.guardaroba .arm-btn:hover { color: #fff; background: rgba(217, 164, 65, .25); }
+
+/* tenda di velluto: raccolta ai lati, si chiude durante il cambio */
+.gr-tenda { position: absolute; left: 0; right: 0; top: 0; height: 330px; z-index: 6; pointer-events: none; }
+.gr-bastone { position: absolute; left: 6px; right: 6px; top: 8px; height: 8px; border-radius: 4px; z-index: 2;
+  background: linear-gradient(#f5d27a, var(--ottone) 50%, #8a6014); box-shadow: 0 2px 4px rgba(0, 0, 0, .6); }
+.gr-bastone::before, .gr-bastone::after { content: ''; position: absolute; top: -4px; width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ffe7a6, var(--ottone) 50%, #6e4a0e); }
+.gr-bastone::before { left: -6px; } .gr-bastone::after { right: -6px; }
+.gr-telo { position: absolute; top: 12px; bottom: 0; width: 7%; transition: width .5s cubic-bezier(.5, 0, .2, 1);
+  background: repeating-linear-gradient(90deg, #5e0f22 0, #a3223f 9px, #c4324f 13px, #8e1b33 18px, #5e0f22 24px);
+  box-shadow: inset 0 -30px 30px rgba(0, 0, 0, .35), 0 0 18px rgba(0, 0, 0, .6); }
+.gr-telo::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 10px; background: repeating-linear-gradient(90deg, #e3b04b 0 3px, #a8771f 3px 6px); }
+.gr-telo.sx { left: 0; border-radius: 0 0 40% 0 / 0 0 12px 0; } .gr-telo.dx { right: 0; border-radius: 0 0 0 40% / 0 0 0 12px; }
+.tenda-chiusa .gr-telo { width: 51%; }
+.gr-ombra { position: absolute; left: 50%; top: 110px; width: 110px; height: 130px; transform: translateX(-50%); border-radius: 45% 45% 30% 30%;
+  background: radial-gradient(ellipse, rgba(0, 0, 0, .55), transparent 70%); opacity: 0; z-index: 3; filter: blur(4px); }
+.si-cambia .gr-ombra { opacity: 1; animation: gr-ombra .32s ease-in-out infinite alternate; }
+@keyframes gr-ombra { 0% { transform: translateX(-60%) scaleX(.9) rotate(-6deg); } 100% { transform: translateX(-40%) scaleX(1.1) rotate(6deg); } }
+.gr-camerino.flash::before { content: ''; position: absolute; inset: 0; z-index: 7; pointer-events: none; background: #fff; animation: gr-flash .55s ease-out forwards; }
+@keyframes gr-flash { 0% { opacity: .9; } 15% { opacity: 0; } 30% { opacity: .55; } 100% { opacity: 0; } }
+.gr-fumetto { position: absolute; top: 26px; left: 14px; right: 14px; z-index: 8; padding: 8px 10px; font-size: 12.5px; line-height: 1.35;
+  background: #fff8e8; color: #2a1a10; border: 3px solid var(--legno-scuro); box-shadow: 3px 3px 0 rgba(0, 0, 0, .4);
   opacity: 0; transform: translateY(-6px); transition: opacity .15s, transform .15s; pointer-events: none; }
-.gr-fumetto::after { content: ""; position: absolute; left: 50%; bottom: -8px; width: 10px; height: 8px; background: var(--fosforo); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.gr-fumetto::after { content: ""; position: absolute; left: 50%; bottom: -10px; width: 12px; height: 10px; background: var(--legno-scuro); clip-path: polygon(0 0, 100% 0, 50% 100%); }
 .gr-fumetto.vede { opacity: 1; transform: none; }
-.gr-negozio { display: flex; flex-direction: column; min-height: 0; padding: 14px 18px 18px; }
-.gr-asta { position: relative; flex: 1; min-height: 0; overflow: auto; padding-top: 14px; }
-.gr-barra { position: sticky; top: 0; display: block; height: 6px; margin-bottom: -2px; z-index: 1;
-  background: repeating-linear-gradient(90deg, #b0b7c3 0 6px, #7d8593 6px 12px); box-shadow: 0 2px 0 rgba(0, 0, 0, .35); }
-.gr-grucce { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 4px 10px; }
-.gr-capo { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0 6px 10px; background: none; border: 0; color: var(--testo); font: inherit; cursor: pointer; text-align: center; }
-.gr-gruccia { width: 64px; height: 32px; color: #c9ced8; transform-origin: 50% 0; }
-.gr-capo:hover .gr-gruccia, .gr-capo:focus-visible .gr-gruccia { animation: gr-dondola .9s ease-in-out infinite; }
-@keyframes gr-dondola { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
-.gr-cartellino { position: relative; display: grid; place-items: center; width: 92px; height: 92px; margin-top: -6px; background: rgba(var(--fosforo-rgb), .04);
-  border: 2px solid var(--linea); clip-path: polygon(0 6px, 6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px)); }
-.gr-capo.su .gr-cartellino { border-color: var(--fosforo); background: rgba(var(--fosforo-rgb), .14); }
-.gr-capo.su::after { content: "IN USO"; position: absolute; top: 34px; right: 10px; font-size: 9px; letter-spacing: .12em; color: var(--su-accento, #000); background: var(--fosforo); padding: 2px 4px; }
-.gr-capo b { font-size: 12px; } .gr-capo b code { font: inherit; color: var(--fosforo); }
-.gr-capo small { font-size: 10.5px; color: var(--testo-2); line-height: 1.35; }
-.gr-capo.chiuso { cursor: not-allowed; } .gr-capo.chiuso b { color: var(--testo-2); }
-.gr-capo.nego { animation: arm-nego .35s steps(4); }
+
+/* ---------------- armadio */
+.gr-mobile { position: relative; display: flex; flex-direction: column; min-height: 0; margin: 14px 16px 16px; padding: 10px 12px 12px; perspective: 1400px;
+  background: linear-gradient(90deg, var(--legno-scuro), var(--legno) 4%, var(--legno-chiaro) 50%, var(--legno) 96%, var(--legno-scuro));
+  border: 3px solid var(--legno-scuro); border-top-width: 14px; border-radius: 6px 6px 2px 2px; box-shadow: 0 10px 24px rgba(0, 0, 0, .6), inset 0 0 0 2px rgba(255, 255, 255, .06); }
+.gr-cassetti { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; flex: none; border: 0; }
+.gr-cassetti button { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 4px; font: inherit; font-size: 12px; letter-spacing: .1em; text-transform: uppercase;
+  color: #f3e6d0; background: linear-gradient(var(--legno-chiaro), var(--legno)); border: 2px solid var(--legno-scuro); border-radius: 3px; cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 2px 0 rgba(0, 0, 0, .4); transition: transform .12s; }
+.gr-cassetti button + button { border-left: 2px solid var(--legno-scuro); }
+.gr-cassetti button:hover { transform: translateY(-1px); }
+.gr-cassetti button.attiva { color: #2a1a10; background: linear-gradient(#f5d27a, var(--ottone)); box-shadow: inset 0 2px 4px rgba(0, 0, 0, .3); transform: translateY(2px); }
+.gr-pomello { width: 9px; height: 9px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ffe7a6, var(--ottone) 55%, #6e4a0e); }
+.gr-interno { position: relative; flex: 1; min-height: 0; overflow: auto; border: 3px solid var(--legno-scuro); border-radius: 2px;
+  background: linear-gradient(90deg, rgba(0, 0, 0, .45), transparent 8%, transparent 92%, rgba(0, 0, 0, .45)), repeating-linear-gradient(90deg, #4a2d18 0 60px, #45291a 60px 62px), #4a2d18;
+  box-shadow: inset 0 8px 14px rgba(0, 0, 0, .6); }
+.gr-asta { position: relative; padding: 8px 14px 6px; }
+/* un'asta per ogni fila: ogni gruccia disegna il suo tratto (larghezza della cella + metà dello spazio ai lati),
+   così le aste sono continue e ce n'è una per ripiano; sotto ogni fila, la mensola di legno */
+.gr-grucce { --fila: 196px; display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); grid-auto-rows: var(--fila); column-gap: 12px; row-gap: 14px; }
+.gr-grucce .arm-nota { grid-column: 1 / -1; align-self: center; margin: 0; color: #e8d6b8; font-size: 12px; }
+.gr-capo { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 4px 0; background: none; border: 0; color: #f3e6d0; font: inherit; cursor: pointer; text-align: center; }
+.gr-capo::before { content: ''; position: absolute; top: 12px; left: -7px; right: -7px; height: 5px; border-radius: 3px; z-index: 0;
+  background: linear-gradient(#ffffff, #b9c0cc 45%, #6f7684); box-shadow: 0 2px 2px rgba(0, 0, 0, .5); }
+.gr-capo::after { content: ''; position: absolute; left: -7px; right: -7px; bottom: -14px; height: 10px; z-index: 0; pointer-events: none;
+  background: linear-gradient(var(--legno-chiaro), var(--legno-scuro)); box-shadow: 0 4px 6px rgba(0, 0, 0, .5); }
+.gr-capo > * { position: relative; z-index: 1; }
+.gr-gruccia { width: 64px; height: 32px; margin-top: -10px; color: #d6dbe3; transform-origin: 50% 2px; }
+.gr-capo .gr-gruccia, .gr-capo .gr-cartellino { animation: gr-brezza 4s ease-in-out calc(var(--k) * -.37s) infinite; transform-origin: 50% -10px; }
+@keyframes gr-brezza { 0%, 100% { transform: rotate(-1.2deg); } 50% { transform: rotate(1.2deg); } }
+.gr-capo:hover .gr-gruccia, .gr-capo:hover .gr-cartellino, .gr-capo:focus-visible .gr-gruccia, .gr-capo:focus-visible .gr-cartellino { animation: gr-dondola .8s ease-in-out infinite; }
+@keyframes gr-dondola { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
+.gr-cartellino { position: relative; display: grid; place-items: center; width: 92px; height: 92px; margin-top: -6px; background: rgba(255, 248, 232, .07);
+  border: 2px solid rgba(255, 255, 255, .18); border-radius: 6px; box-shadow: 0 6px 10px rgba(0, 0, 0, .35); }
+.gr-capo.ok:hover .gr-cartellino { border-color: var(--ottone); background: rgba(217, 164, 65, .12); }
+.gr-capo.su .gr-cartellino { border-color: var(--ottone); background: rgba(217, 164, 65, .22); box-shadow: 0 0 0 2px rgba(217, 164, 65, .4), 0 0 18px rgba(255, 210, 120, .35); }
+.gr-capo.su b::before { content: '✓ '; color: var(--ottone); }
+.gr-capo b { font-size: 12px; } .gr-capo b code { font: inherit; color: #ffd98a; }
+.gr-capo small { font-size: 10.5px; color: #c9b597; line-height: 1.35; }
+.gr-capo.chiuso { cursor: not-allowed; } .gr-capo.chiuso b { color: #a8957a; }
+.gr-capo.chiuso .gr-cartellino { background: rgba(0, 0, 0, .25); }
+.guardaroba .arm-lucchetto { color: var(--ottone); right: 4px; bottom: 4px; }
+.guardaroba .arm-barra { background: rgba(0, 0, 0, .35); } .guardaroba .arm-barra i { background: var(--ottone); }
+.gr-capo.nego .gr-cartellino { animation: gr-nego .4s linear; }
+@keyframes gr-nego { 20% { transform: translateX(-5px) rotate(-4deg); } 40% { transform: translateX(5px) rotate(4deg); } 60% { transform: translateX(-3px); } 80% { transform: translateX(3px); } }
+.gr-capo.stacca .gr-gruccia, .gr-capo.stacca .gr-cartellino { animation: gr-stacca .35s ease-out forwards; }
+@keyframes gr-stacca { to { transform: translateY(-14px) rotate(-6deg); opacity: .35; } }
+/* le grucce scorrono sull'asta quando si cambia cassetto */
+.gr-grucce.arriva .gr-capo > * { animation: gr-scorre .45s cubic-bezier(.2, .9, .3, 1) calc(var(--k) * 35ms) backwards; }
+@keyframes gr-scorre { from { transform: translateX(60px); opacity: 0; } }
+/* la gruccia che vola al camerino */
+.gr-volo { position: fixed; z-index: 9000; display: flex; flex-direction: column; align-items: center; pointer-events: none; background: none; border: 0; color: #f3e6d0;
+  animation: gr-volo .6s cubic-bezier(.5, -.4, .6, 1) forwards; }
+.gr-volo b, .gr-volo small, .gr-volo .arm-barra { display: none; }
+.gr-volo .gr-cartellino { animation: none; }
+@keyframes gr-volo { 0% { transform: none; } 100% { transform: translate(var(--dx), var(--dy)) scale(.3) rotate(25deg); opacity: 0; } }
+/* ante: chiuse all'apertura della finestra, poi si spalancano */
+.gr-anta { position: absolute; top: 56px; bottom: 12px; width: calc(50% - 12px); z-index: 4; pointer-events: none; backface-visibility: hidden;
+  background: linear-gradient(90deg, var(--legno), var(--legno-chiaro) 50%, var(--legno)); border: 3px solid var(--legno-scuro);
+  box-shadow: inset 0 0 0 10px rgba(0, 0, 0, .12), inset 0 0 0 12px rgba(255, 255, 255, .06); transition: transform 1s cubic-bezier(.3, .7, .2, 1) .15s, opacity .3s 1s; }
+.gr-anta.sx { left: 12px; transform-origin: left center; } .gr-anta.dx { right: 12px; transform-origin: right center; }
+.gr-anta i { position: absolute; top: 50%; width: 10px; height: 34px; margin-top: -17px; border-radius: 5px; background: linear-gradient(90deg, #8a6014, #f5d27a, #8a6014); }
+.gr-anta.sx i { right: 12px; } .gr-anta.dx i { left: 12px; }
+.stanza.aperta .gr-anta.sx { transform: rotateY(-100deg); opacity: 0; } .stanza.aperta .gr-anta.dx { transform: rotateY(100deg); opacity: 0; }
+
 @media (max-width: 720px) {
-  .armadio.guardaroba { box-shadow: 0 0 0 3px var(--fosforo); }
+  .armadio.guardaroba { box-shadow: 0 0 0 3px var(--ottone); }
   .gr-testa { flex-wrap: wrap; gap: 8px 10px; padding: 12px 14px; }
   .gr-testa h2 { order: 3; flex-basis: 100%; font-size: 15px; }
   .gr-corpo { grid-template-columns: 1fr; overflow: auto; }
-  .gr-camerino { border-right: 0; border-bottom: 4px dotted rgba(var(--fosforo-rgb), .25); padding-top: 50px; }
+  .gr-camerino { border-right: 0; border-bottom: 6px solid var(--legno-scuro); }
+  .gr-specchio { width: 200px; height: 230px; }
   .gr-bit .pet-svg { width: 140px; height: 140px; }
-  .gr-pedana { width: 140px; margin-top: -24px; }
-  .gr-asta { overflow: visible; }
-  .gr-grucce { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .gr-tenda { height: 270px; }
+  .gr-pedana { width: 140px; margin-top: -28px; }
+  .gr-mobile { margin: 10px; }
+  .gr-interno { overflow: visible; }
+  .gr-grucce { grid-template-columns: repeat(3, minmax(0, 1fr)); --fila: 176px; }
   .gr-cartellino { width: 76px; height: 76px; } .gr-cartellino .pet-svg { width: 52px; height: 52px; }
 }
 
@@ -397,6 +490,7 @@ body.senza-bit .bit-posto { display: none; }   /* Bit spento nelle impostazioni 
 @keyframes aura-pulsa { 0%, 100% { transform: scale(.92); } 50% { transform: scale(1.1); } }
 @keyframes aura-scintilla { 0%, 100% { opacity: 0; } 50% { opacity: 1; transform: scale(1.8); } }
 .aura-triste .aura-anelli, .aura-errore .aura-anelli { opacity: .55; animation: aura-glitch 1.6s steps(1) infinite; }
+.aura-arrabbiato .aura-anelli { animation: aura-pulsa .35s steps(2) infinite; } .aura-arrabbiato .aura-p { animation: aura-scintilla .5s steps(2) infinite; }
 .aura-triste .aura-p { animation: aura-scende 3s linear infinite; }
 @keyframes aura-glitch { 0%, 88%, 100% { transform: none; } 90% { transform: translateX(-1px); opacity: .2; } 94% { transform: translateX(1.5px); } 97% { opacity: .7; } }
 @keyframes aura-scende { 0% { opacity: 0; } 30% { opacity: .6; } 100% { opacity: 0; transform: translateY(5px); } }
