@@ -1,3 +1,0 @@
-gia' ordinato: 1 passate (caso migliore, O(n))
-quasi ordinato: 2 passate
-al contrario:  7 passate (caso peggiore, O(n^2))

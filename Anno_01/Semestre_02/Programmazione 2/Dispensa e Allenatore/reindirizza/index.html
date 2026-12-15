@@ -1,0 +1,11 @@
+<!doctype html><html lang="it"><meta charset="utf-8"><title>Allenatore Prog2 si è spostato</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script>
+  // il vecchio indirizzo porta al nuovo, codice di importazione (#importa=…) compreso
+  if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister()));
+  location.replace('https://kurtsixxxx.github.io/allenatore-prog2/' + location.search + location.hash);
+</script>
+<body style="background:#000;color:#33ff99;font:16px monospace;padding:24px">
+L'Allenatore Prog2 si è spostato: <a style="color:#33ff99" href="https://kurtsixxxx.github.io/allenatore-prog2/">kurtsixxxx.github.io/allenatore-prog2</a>.
+I tuoi progressi restano: è lo stesso sito.
+</body></html>

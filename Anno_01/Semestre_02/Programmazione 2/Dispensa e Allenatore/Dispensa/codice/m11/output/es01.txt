@@ -1,3 +1,0 @@
-4 3 5 8 
-nodi: 4, somma: 20
-memoria liberata

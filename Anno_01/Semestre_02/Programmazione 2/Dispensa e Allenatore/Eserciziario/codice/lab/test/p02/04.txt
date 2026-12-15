@@ -1,3 +1,0 @@
-PAROLE 7 lista pila coda pila albero lista grafo
-PAROLE 0
-PAROLE 3 x x x

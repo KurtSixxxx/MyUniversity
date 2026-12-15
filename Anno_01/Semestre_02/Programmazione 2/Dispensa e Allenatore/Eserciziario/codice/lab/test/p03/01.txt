@@ -1,7 +1,0 @@
-C 1
-C 2
-T 0
-STAMPA
-LUNG
-DEL 2
-STAMPA

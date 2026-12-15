@@ -1,3 +1,0 @@
-'a' compare 4 volte
-'r' compare 3 volte
-'z' compare 0 volte

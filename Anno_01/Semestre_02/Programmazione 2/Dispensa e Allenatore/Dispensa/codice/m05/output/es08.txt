@@ -1,3 +1,0 @@
-c: 5/5
-errore: contenitore pieno
-estraggo da lettere: ba
